@@ -9,6 +9,7 @@ import {
   useDeleteNewsMutation,
 } from "../../../../features/news/queries/news.query";
 import type { News } from "../../../../features/news/types/news.types";
+import { EMPLACEMENTS, dateCourte, libelleOffre } from "../../../../features/news/utils/mise-en-avant";
 import { formatImageUrl } from "@/utils/imageHelpers";
 import {
   Loader2,
@@ -225,6 +226,12 @@ function NewsCard({
           >
             {item.isActive ? "Active" : "Inactive"}
           </span>
+          {/* Publiée mais pas montrée : offre finie, coupée ou hors période (30/11). */}
+          {item.isActive && item.a_l_affiche === false && (
+            <span className="ml-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/90 text-blanc">
+              Pas à l&apos;affiche
+            </span>
+          )}
         </div>
         {/* Actions (masquées sans le droit correspondant) */}
         {(peutModifier || peutSupprimer) && (
@@ -270,6 +277,25 @@ function NewsCard({
         <h3 className="font-semibold text-gray-900 text-sm">{item.title}</h3>
         {item.content && (
           <p className="text-xs text-gray-500 mt-1 line-clamp-2">{item.content}</p>
+        )}
+        {/* Ce qu'elle annonce, où, et jusqu'à quand (« À la une », 30/11). */}
+        {(libelleOffre(item) || (item.placements?.length ?? 0) > 0) && (
+          <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
+            {libelleOffre(item) && (
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-orange-50 text-[#F17922]">
+                {libelleOffre(item)}
+                {item.pastille ? ` · ${item.pastille}` : ""}
+              </span>
+            )}
+            {(item.placements ?? []).map((emplacement) => (
+              <span key={emplacement} className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-100 text-gray-600">
+                {EMPLACEMENTS.find((e) => e.valeur === emplacement)?.libelle ?? emplacement}
+              </span>
+            ))}
+            {item.fin && (
+              <span className="text-[11px] text-gray-500">jusqu&apos;au {dateCourte(item.fin)}</span>
+            )}
+          </div>
         )}
         <div className="flex items-center justify-between mt-3">
           <span className="text-[11px] text-gray-400">

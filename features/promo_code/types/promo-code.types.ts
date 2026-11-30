@@ -71,6 +71,8 @@ export interface PromoCode {
   start_date: string;
   expiration_date: string;
   is_active: boolean;
+  /** Code que la vitrine « À la une » peut montrer à tous (30/11). Absent d'un serveur plus ancien. */
+  is_public?: boolean;
   restaurant_ids: string[];
   target_type: TargetType;
   created_by: string | null;
@@ -89,6 +91,7 @@ export interface PromoCode {
 export interface PromoCodeQuery {
   code?: string;
   is_active?: boolean;
+  is_public?: boolean;
   discount_type?: DiscountType;
   startDate?: string;
   endDate?: string;
@@ -110,6 +113,7 @@ export interface CreatePromoCodeDto {
   start_date: string;
   expiration_date: string;
   is_active?: boolean;
+  is_public?: boolean;
   restaurant_ids?: string[];
   target_type?: TargetType;
   targeted_dish_ids?: string[];

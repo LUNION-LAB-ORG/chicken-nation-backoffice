@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-hot-toast";
 import * as newsApi from "../apis/news.api";
-import type { NewsListResponse, NewsStats, News, NewsQueryParams } from "../types/news.types";
+import type { NewsListResponse, NewsStats, News, NewsQueryParams, OffresAnnoncables } from "../types/news.types";
 
 const keys = {
   all: () => ["news"] as const,
@@ -14,6 +14,16 @@ export function useNewsListQuery(query: NewsQueryParams = {}) {
   return useQuery<NewsListResponse>({
     queryKey: keys.list(query),
     queryFn: () => newsApi.listNews(query),
+    staleTime: 30_000,
+  });
+}
+
+/** Offres qu'une nouveauté peut annoncer (lues à l'ouverture du formulaire). */
+export function useOffresAnnoncablesQuery(actif = true) {
+  return useQuery<OffresAnnoncables>({
+    queryKey: ["news", "offres-annoncables"],
+    queryFn: () => newsApi.getOffresAnnoncables(),
+    enabled: actif,
     staleTime: 30_000,
   });
 }

@@ -168,6 +168,8 @@ interface PromoCodeFormData {
   start_date: string;
   expiration_date: string;
   is_active: boolean;
+  /** Code que la vitrine « À la une » peut montrer à tous (30/11). */
+  is_public: boolean;
   restaurant_ids: string[];
   product_target: ProductTarget;
   selected_dish_ids: string[];
@@ -186,6 +188,7 @@ const defaultFormData: PromoCodeFormData = {
   start_date: new Date().toISOString().slice(0, 16),
   expiration_date: "",
   is_active: true,
+  is_public: false,
   restaurant_ids: [],
   product_target: "all",
   selected_dish_ids: [],
@@ -217,6 +220,7 @@ function PromoCodeFormModal({
         start_date: new Date(promo.start_date).toISOString().slice(0, 16),
         expiration_date: new Date(promo.expiration_date).toISOString().slice(0, 16),
         is_active: promo.is_active,
+        is_public: promo.is_public ?? false,
         restaurant_ids: promo.restaurant_ids,
         product_target: targetTypeToProductTarget(promo.target_type ?? "ALL_PRODUCTS"),
         selected_dish_ids: (promo.promo_code_targeted_dishes ?? []).map((t) => t.dish_id),
@@ -349,6 +353,7 @@ function PromoCodeFormModal({
       start_date: new Date(form.start_date).toISOString(),
       expiration_date: new Date(form.expiration_date).toISOString(),
       is_active: form.is_active,
+      is_public: form.is_public,
       restaurant_ids: form.restaurant_ids.length > 0 ? form.restaurant_ids : undefined,
       target_type: targetType,
       // En édition / création, on envoie toujours les listes pour que le backend
@@ -567,6 +572,33 @@ function PromoCodeFormModal({
             </button>
             <span className="text-sm text-gray-700">
               {form.is_active ? "Actif" : "Inactif"}
+            </span>
+          </div>
+
+          {/* Code public : la vitrine « À la une » peut le montrer à tous (30/11) */}
+          <div className="flex items-start gap-3">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={form.is_public}
+              aria-label="Code public"
+              onClick={() => setForm({ ...form, is_public: !form.is_public })}
+              className={`relative w-11 h-6 shrink-0 rounded-full transition-colors ${
+                form.is_public ? "bg-[#F17922]" : "bg-gray-300"
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
+                  form.is_public ? "translate-x-5" : "translate-x-0"
+                }`}
+              />
+            </button>
+            <span>
+              <span className="block text-sm text-gray-700">Code public</span>
+              <span className="block text-xs text-gray-500">
+                Coché, le code peut être annoncé à tous les clients dans l&apos;appli (Marketing, Nouveautés). Décoché, il
+                reste réservé à ceux qui le reçoivent.
+              </span>
             </span>
           </div>
         </form>

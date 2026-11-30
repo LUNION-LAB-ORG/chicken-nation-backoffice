@@ -4,6 +4,7 @@ import type {
   NewsListResponse,
   NewsStats,
   NewsQueryParams,
+  OffresAnnoncables,
 } from "../types/news.types";
 
 const BASE = "/marketing/admin/news";
@@ -53,4 +54,9 @@ export async function deleteNews(
   id: string
 ): Promise<{ success: boolean }> {
   return api.delete(`${BASE}/${id}`);
+}
+
+/** Offres qu'une nouveauté peut annoncer : codes promo publics, offres de livraison, jeu, plats en promotion. */
+export async function getOffresAnnoncables(): Promise<OffresAnnoncables> {
+  return api.get<OffresAnnoncables>(`${BASE}/offres`);
 }
