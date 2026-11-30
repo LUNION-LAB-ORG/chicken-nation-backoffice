@@ -334,6 +334,7 @@ const AddOrderForm = ({ editOrder, onFermer }: AddOrderFormProps) => {
             fraisDuSite={!!bascule?.fraisDuSite && !formData.auto}
             // Commande de l'application à confirmer (26/11) : mêmes frais gardés.
             fraisAcceptesDans={editOrder && !estDuSite(editOrder) ? "appli" : "site"}
+            commandeId={editOrder?.id}
             onTrajet={setTrajet}
           />
         </div>

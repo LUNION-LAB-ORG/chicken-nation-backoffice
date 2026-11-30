@@ -58,6 +58,12 @@ interface DeliveryInfoSectionProps {
   /** Où le client a accepté ces frais : le site (défaut) ou l'application (26/11). */
   fraisAcceptesDans?: "site" | "appli";
   /**
+   * Commande modifiée : l'aperçu des frais cherche les offres du canal où
+   * elle est née. Absente (nouvelle commande) : celles du centre d'appels,
+   * jamais une offre « App uniquement ».
+   */
+  commandeId?: string;
+  /**
    * Trajet du restaurant à l'adresse, pour le panier : distance et durée par
    * la route, sinon la distance des frais. `null` hors livraison.
    */
@@ -99,6 +105,7 @@ const DeliveryInfoSection: React.FC<DeliveryInfoSectionProps> = ({
   fraisEnregistres,
   fraisDuSite = false,
   fraisAcceptesDans = "site",
+  commandeId,
   onTrajet,
 }) => {
   const isDelivery = formData.type === OrderType.DELIVERY;
@@ -134,6 +141,7 @@ const DeliveryInfoSection: React.FC<DeliveryInfoSectionProps> = ({
           // puis écraserait l'offre à l'enregistrement.
           customer_id: formData.customer_id || undefined,
           dish_ids: [...new Set(formData.items.map((i) => i.dish_id))].sort().join(",") || undefined,
+          order_id: commandeId,
         }
       : undefined
   );

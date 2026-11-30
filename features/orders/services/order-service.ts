@@ -198,6 +198,13 @@ export interface DeliveryFeeQuery {
     customer_id?: string;
     /** Plats du panier, séparés par des virgules : pour les offres limitées à des menus. */
     dish_ids?: string;
+    /**
+     * Commande en cours de modification. Sans elle, le serveur cherche les
+     * offres du centre d'appels (saisie du personnel) ; avec elle, celles du
+     * canal où la commande est née : corriger l'adresse d'une commande de
+     * l'application ne lui retire pas l'offre de l'application.
+     */
+    order_id?: string;
 }
 
 export const getDeliveryFee = async (query?: DeliveryFeeQuery) => {
