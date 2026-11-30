@@ -121,6 +121,7 @@ export const formatMenuFromApi = (apiMenu: unknown): ValidatedMenuItem => {
       totalReviews: validatedApiMenu.total_reviews || 0, // ✅ 0 par défaut
       promotion_price: validatedApiMenu.promotion_price?.toString(),
       is_promotion: validatedApiMenu.is_promotion || false,
+      promotion_ends_at: validatedApiMenu.promotion_ends_at ?? null,
       // ✅ Ajout des champs optionnels pour compatibilité API
       dish_supplements: validatedApiMenu.dish_supplements || [],
       dish_restaurants: validatedApiMenu.dish_restaurants || [],
@@ -478,6 +479,11 @@ export const menuToFormData = (menu: ValidatedMenuItem, isUpdate: boolean = fals
       } else {
         formData.append('promotion_price', '0');
       }
+      // Fin de la promotion (30/11). Vide : sans fin, ou plat sorti de promotion (le serveur l'efface).
+      formData.append(
+        'promotion_ends_at',
+        validatedMenu.is_promotion && validatedMenu.promotion_ends_at ? validatedMenu.promotion_ends_at : '',
+      );
 
       // ✅ Ajout du nouveau champ
       formData.append('is_alway_epice', (validatedMenu as unknown as { is_alway_epice?: boolean }).is_alway_epice ? 'true' : 'false');
@@ -566,6 +572,11 @@ export const menuToFormData = (menu: ValidatedMenuItem, isUpdate: boolean = fals
       } else {
         formData.append('promotion_price', '0');
       }
+      // Fin de la promotion (30/11). Vide : sans fin, ou plat sorti de promotion (le serveur l'efface).
+      formData.append(
+        'promotion_ends_at',
+        validatedMenu.is_promotion && validatedMenu.promotion_ends_at ? validatedMenu.promotion_ends_at : '',
+      );
 
       // ✅ Ajout du nouveau champ
       formData.append('is_alway_epice', (validatedMenu as unknown as { is_alway_epice?: boolean }).is_alway_epice ? 'true' : 'false');

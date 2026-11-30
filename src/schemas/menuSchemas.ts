@@ -63,6 +63,8 @@ export const MenuItemSchema = z.object({
   totalReviews: z.number().min(0),
   is_promotion: z.boolean(),
   promotion_price: z.union([z.number(), z.string()]).optional(),
+  /** Fin de la promotion (ISO), ou rien : sans fin (30/11). */
+  promotion_ends_at: z.string().nullable().optional(),
   dish_supplements: z.array(z.any()).optional(),
   dish_restaurants: z.array(z.any()).optional(),
   // Modèle "tout par défaut − exclusions" : IDs explicitement retirés du plat.
@@ -100,6 +102,7 @@ export const ApiMenuDataSchema = z.object({
   total_reviews: z.number().optional(),
   promotion_price: z.number().optional(),
   is_promotion: z.boolean().optional(),
+  promotion_ends_at: z.string().nullable().optional(),
   dish_supplements: z.array(z.any()).optional(),
   dish_restaurants: z.array(z.any()).optional(),
   // Exclusions renvoyées par l'API (effectif = tout − exclusions).

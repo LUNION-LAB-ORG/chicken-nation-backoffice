@@ -201,6 +201,8 @@ export interface MenuItem {
   totalReviews: number;
   is_promotion: boolean;
   promotion_price?: number | string;
+  /** Fin de la promotion (ISO), ou rien : sans fin (30/11). */
+  promotion_ends_at?: string | null;
   dish_restaurants?: Array<{
     id?: string;
     dish_id?: string;

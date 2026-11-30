@@ -18,6 +18,7 @@ import SelectWithCheckboxes from "@/components/ui/SelectWithCheckboxes";
 import SelectWithCheckboxesAndImages from "@/components/ui/SelectWithCheckboxesAndImages";
 import SimpleSelect from "@/components/ui/SimpleSelect";
 import { sanitizeMenuInput } from "@/schemas/menuSchemas";
+import { isoVersSaisie, saisieVersIso } from "./promotion-fin";
 
 // ✅ INTERFACES POUR LE FORMULAIRE DE CRÉATION
 interface MenuFormData {
@@ -26,6 +27,8 @@ interface MenuFormData {
   price: string;
   reducedPrice: string;
   reduction: boolean;
+  /** Fin de la promotion, saisie d'un champ « datetime-local », ou vide (30/11). */
+  promotionEndsAt: string;
   category: string[];
   restaurant: string;
   supplements: {
@@ -93,6 +96,7 @@ const AddMenuForm = ({ onCancel, onSubmit, optionsRef }: AddMenuFormProps) => {
     price: "",
     reducedPrice: "",
     reduction: false,
+    promotionEndsAt: "",
     category: [],
     restaurant: "",
     supplements: {
@@ -627,6 +631,7 @@ const AddMenuForm = ({ onCancel, onSubmit, optionsRef }: AddMenuFormProps) => {
         totalReviews: 0,
         is_promotion: formData.reduction === true,
         promotion_price: formData.reduction ? formData.reducedPrice : "0",
+        promotion_ends_at: formData.reduction ? saisieVersIso(formData.promotionEndsAt) : null,
         dish_supplements: dishSupplements,
         spice_level: formData.spice_level,
         is_alway_epice: formData.spice_level === "ALWAYS",
@@ -816,6 +821,7 @@ const AddMenuForm = ({ onCancel, onSubmit, optionsRef }: AddMenuFormProps) => {
                     ...prev,
                     reduction: checked,
                     reducedPrice: checked ? prev.reducedPrice || "" : "",
+                    promotionEndsAt: checked ? prev.promotionEndsAt : "",
                   }));
                 }}
               />
@@ -862,6 +868,24 @@ const AddMenuForm = ({ onCancel, onSubmit, optionsRef }: AddMenuFormProps) => {
                 </motion.div>
               )}
             </AnimatePresence>
+            {/* Fin de la promotion (30/11) : à cette heure, le plat revient à son prix habituel. */}
+            {formData.reduction && (
+              <div className="mt-2">
+                <label htmlFor="promotion-fin" className="block text-[12px] font-semibold text-hex-595959 mb-1">
+                  Fin de la promotion (optionnel)
+                </label>
+                <input
+                  id="promotion-fin"
+                  type="datetime-local"
+                  value={formData.promotionEndsAt}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, promotionEndsAt: e.target.value }))}
+                  className="w-full px-2 py-2 text-[13px] rounded-lg border border-gray-200 focus:outline-none text-hex-595959 font-semibold"
+                />
+                <p className="text-[11px] text-gray-400 mt-1">
+                  Vide : sans fin. À cette heure, le plat revient à son prix habituel et le client voit le temps restant.
+                </p>
+              </div>
+            )}
           </motion.div>
 
           {/* Niveau épicé + Disponible pour (2 colonnes côte à côte, taille similaire) */}
