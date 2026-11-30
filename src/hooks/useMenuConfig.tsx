@@ -173,13 +173,11 @@ export const useGetMenuConfig = (): {
       icon: Tag,
       // Pas CARD_NATION : le caissier l'a pour la caisse, sans avoir jamais eu ce menu.
       canAccess: () => can(Modules.PROMOTIONS, Action.READ) || can(Modules.FIDELITE, Action.READ),
+      // « Promotion » retiré le 30/11 : ses remises ne s'appliquaient à aucune
+      // commande de l'appli ni du site. Une offre s'annonce maintenant dans
+      // Marketing, Nouveautés (vitrine « À la une »), à partir d'un code promo,
+      // d'une offre de livraison ou des plats en promotion.
       items: [
-        {
-          id: "fidelisation-promos",
-          label: "Promotion",
-          icon: Megaphone,
-          canAccess: () => can(Modules.PROMOTIONS, Action.READ),
-        },
         {
           id: "fidelisation-voucher",
           label: "Bons",

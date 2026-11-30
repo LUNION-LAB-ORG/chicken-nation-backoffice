@@ -64,9 +64,6 @@ const modulesMap: Record<string, any> = {
   planning_livreurs: dynamic(() => import("@/components/gestion/PlanningLivreurs"), {
     loading: () => <LoadingSpinner />,
   }),
-  promos: dynamic(() => import("@/components/gestion/Promos"), {
-    loading: () => <LoadingSpinner />,
-  }),
   loyalty: dynamic(() => import("@/components/gestion/PointFedelisation"), {
     loading: () => <LoadingSpinner />,
   }),
@@ -182,6 +179,8 @@ const ALIAS_MENU: Record<string, string> = {
   acquisition: "crm",
   // L'ancienne « Rétention clients » aussi.
   stats_retention_callbacks: "crm",
+  // « Promotion » retiré le 30/11 (vitrine « À la une ») : les codes promo, même droit.
+  promos: "promo_code",
 };
 
 /**
