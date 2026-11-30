@@ -73,18 +73,6 @@ function Flamme({ taille = 96, cadran = true }: { taille?: number; cadran?: bool
   );
 }
 
-/** La sauce qui coule, comme sous l'en-tête de l'accueil. */
-function Coulure({ couleur = SAUCE, hauteur = 34 }: { couleur?: string; hauteur?: number }) {
-  return (
-    <svg width="100%" height={hauteur} viewBox="0 0 390 62" preserveAspectRatio="none" aria-hidden style={{ display: "block" }}>
-      <path
-        d="M0 0H390V10L377 10C377 27 377 40 362 40C347 40 347 27 347 10L329 10C329 18 329 24 318 24C307 24 307 18 307 10L289 10C289 35 289 56 272 56C255 56 255 35 255 10L232 10C232 17 232 22 222 22C212 22 212 17 212 10L190 10C190 24 190 36 176 36C162 36 162 24 162 10L136 10C136 39 136 62 124 62C112 62 112 39 112 10L89 10C89 20 89 28 74 28C59 28 59 20 59 10L39 10C39 30 39 46 28 46C17 46 17 30 17 10L0 10Z"
-        fill={couleur}
-      />
-    </svg>
-  );
-}
-
 /** Étiquette du temps restant : penchée, une flamme et les chiffres. */
 function EtiquetteTemps({ texte, taille = 11 }: { texte: string; taille?: number }) {
   return (
@@ -273,10 +261,7 @@ export default function ApercuAppli({ etat, apercus, offre }: Props) {
                 )}
                 <div style={{ position: "absolute", right: 8, top: 8, width: 24, height: 24, borderRadius: 12, background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14 }}>×</div>
               </div>
-              <div style={{ marginBottom: -16, position: "relative", zIndex: 2 }}>
-                <Coulure couleur={fond} hauteur={22} />
-              </div>
-              <div style={{ padding: "22px 14px 14px" }}>
+              <div style={{ padding: "14px 14px 14px" }}>
                 <div style={{ fontWeight: 900, fontSize: 18, lineHeight: 1.05, textTransform: "uppercase", letterSpacing: -0.3 }}>{titre}</div>
                 <div style={{ color: "#6b6b6b", fontSize: 11.5, marginTop: 6, lineHeight: 1.35 }}>{phrase}</div>
                 <div
@@ -337,7 +322,7 @@ export default function ApercuAppli({ etat, apercus, offre }: Props) {
         {/* C. Page de l'offre */}
         {active === "PAGE" && (
           <div style={{ height: "100%", background: "#fff" }}>
-            <div style={{ background: `linear-gradient(180deg, ${fond}, ${fondBas})`, color: texte, paddingBottom: 14 }}>
+            <div style={{ background: `linear-gradient(180deg, ${fond}, ${fondBas})`, color: texte, paddingBottom: 34 }}>
               <div style={{ padding: "14px 14px 0" }}>
                 <div style={{ fontSize: 16 }}>←</div>
                 <div style={{ fontWeight: 900, fontSize: 21, lineHeight: 1.02, textTransform: "uppercase", marginTop: 6, letterSpacing: -0.4 }}>{titre}</div>
@@ -359,10 +344,7 @@ export default function ApercuAppli({ etat, apercus, offre }: Props) {
                 {offre?.code && <div style={{ background: NOIR, color: "#fff", fontSize: 10, fontWeight: 700, borderRadius: 11, padding: "4px 9px" }}>Copier</div>}
               </div>
             </div>
-            <div style={{ marginBottom: -22, position: "relative", zIndex: 2 }}>
-              <Coulure couleur={fondBas} hauteur={30} />
-            </div>
-            <div style={{ padding: "30px 12px 12px", color: NOIR }}>
+            <div style={{ background: "#fff", borderRadius: "20px 20px 0 0", marginTop: -20, position: "relative", padding: "16px 12px 12px", color: NOIR }}>
               {fin && (
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <span style={{ fontSize: 11, color: "#777" }}>Il reste</span>
@@ -388,8 +370,7 @@ export default function ApercuAppli({ etat, apercus, offre }: Props) {
             </div>
             <div style={{ background: BRAISE, color: "#fff", margin: "0 8px", borderRadius: 20, overflow: "hidden", position: "relative", paddingBottom: 16 }}>
               <div style={{ position: "absolute", left: -30, bottom: -40, width: 170, height: 130, background: `radial-gradient(closest-side, ${etat.backgroundColor || ROUGE}, transparent)`, opacity: 0.6 }} />
-              <Coulure couleur={etat.backgroundColor || SAUCE} hauteur={36} />
-              <div style={{ position: "relative", display: "flex", justifyContent: "space-between", gap: 8, padding: "0 12px", marginTop: -8 }}>
+              <div style={{ position: "relative", display: "flex", justifyContent: "space-between", gap: 8, padding: "14px 12px 0" }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 900, fontSize: 15, lineHeight: 1.08, textTransform: "uppercase" }}>{titre}</div>
                   <div style={{ fontSize: 10, marginTop: 4, opacity: 0.82, lineHeight: 1.3 }}>{phrase}</div>
