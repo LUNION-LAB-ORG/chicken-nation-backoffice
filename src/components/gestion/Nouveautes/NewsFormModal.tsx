@@ -216,8 +216,8 @@ export default function NewsFormModal({ isOpen, onClose, editItem }: Props) {
                     ))}
                   </select>
                   <p className={AIDE}>
-                    Seuls les codes marqués « Code public » sont proposés (Fidélisation, Codes promo).
-                    {!offresEnCours && (offres?.codes.length ?? 0) === 0 ? " Aucun code public en cours." : ""}
+                    Seuls les codes cochés « Publier sur l&apos;appli et le site » sont proposés (Fidélisation, Codes promo).
+                    {!offresEnCours && (offres?.codes.length ?? 0) === 0 ? " Aucun code à publier en cours." : ""}
                   </p>
                 </div>
               )}

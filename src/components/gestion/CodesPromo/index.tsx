@@ -575,13 +575,13 @@ function PromoCodeFormModal({
             </span>
           </div>
 
-          {/* Code public : la vitrine « À la une » peut le montrer à tous (30/11) */}
+          {/* Publier sur l'appli et le site : la vitrine « À la une » peut le montrer à tous (30/11) */}
           <div className="flex items-start gap-3">
             <button
               type="button"
               role="switch"
               aria-checked={form.is_public}
-              aria-label="Code public"
+              aria-label="Publier sur l'appli et le site"
               onClick={() => setForm({ ...form, is_public: !form.is_public })}
               className={`relative w-11 h-6 shrink-0 rounded-full transition-colors ${
                 form.is_public ? "bg-[#F17922]" : "bg-gray-300"
@@ -594,10 +594,10 @@ function PromoCodeFormModal({
               />
             </button>
             <span>
-              <span className="block text-sm text-gray-700">Code public</span>
+              <span className="block text-sm text-gray-700">Publier sur l&apos;appli et le site</span>
               <span className="block text-xs text-gray-500">
-                Coché, le code peut être annoncé à tous les clients dans l&apos;appli (Marketing, Nouveautés). Décoché, il
-                reste réservé à ceux qui le reçoivent.
+                Coché, le code peut être annoncé à tous les clients : créez ensuite une nouveauté (Marketing, Nouveautés)
+                qui le désigne. Décoché, il n&apos;est montré nulle part et reste réservé à ceux qui le reçoivent.
               </span>
             </span>
           </div>
