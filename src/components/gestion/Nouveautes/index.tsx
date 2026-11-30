@@ -60,8 +60,8 @@ export default function Nouveautes() {
         title="Nouveautés"
         subtitle={
           peutGerer
-            ? "Gérez les bannières et actualités affichées dans l'application"
-            : "Bannières et actualités affichées dans l'application"
+            ? "Tout ce que l'appli et le site affichent : bannières, annonces et offres"
+            : "Bannières, annonces et offres affichées dans l'appli et sur le site"
         }
         searchConfig={{
           placeholder: "Rechercher une nouveauté...",
@@ -210,6 +210,17 @@ function NewsCard({
             alt={item.title}
             className="w-full h-full object-cover"
           />
+        ) : item.pastille ? (
+          // Offre affichée sans bannière : la pastille sur le fond du bloc « Offres du moment ».
+          // Couleurs de l'appli, écrites en `style` : elles ne suivent pas le thème du back-office.
+          <div className="w-full h-full flex items-center justify-center px-4" style={{ backgroundColor: "#1F1611" }}>
+            <span
+              className="rounded-lg px-3 py-1.5 text-base font-extrabold"
+              style={{ backgroundColor: "#E8431F", color: "#FFFFFF", transform: "rotate(-3deg)" }}
+            >
+              {item.pastille}
+            </span>
+          </div>
         ) : (
           <div className="w-full h-full bg-gray-100 flex items-center justify-center">
             <ImageIcon size={32} className="text-gray-300" />

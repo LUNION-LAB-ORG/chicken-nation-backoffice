@@ -19,6 +19,11 @@ interface Props {
   apercus: Record<ChampImage, string | null>;
   /** Offre choisie : sa pastille, son code, sa fin. */
   offre: { pastille: string; code: string | null; fin: string | null } | null;
+  /**
+   * Fiche d'une offre : le titre est déjà écrit d'après la remise, donc pas de
+   * phrase d'exemple. Une description vide ne montre rien, comme dans l'appli.
+   */
+  sansExemple?: boolean;
 }
 
 const ORANGE = "#F17922";
@@ -138,7 +143,7 @@ function PuceJaune({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function ApercuAppli({ etat, apercus, offre }: Props) {
+export default function ApercuAppli({ etat, apercus, offre, sansExemple = false }: Props) {
   const [vue, setVue] = useState<Emplacement | "PAGE">("OPENING_POPUP");
   const [maintenant, setMaintenant] = useState(() => Date.now());
 
@@ -154,7 +159,7 @@ export default function ApercuAppli({ etat, apercus, offre }: Props) {
   const active = proposees.some((v) => v.valeur === vue) ? vue : (proposees[0]?.valeur ?? null);
 
   const titre = etat.title.trim() || "Titre de la nouveauté";
-  const phrase = etat.content.trim() || "La phrase qui accompagne le titre.";
+  const phrase = etat.content.trim() || (sansExemple ? "" : "La phrase qui accompagne le titre.");
   const bouton = etat.buttonLabel.trim() || (etat.offerType === "NONE" ? "Découvrir" : "Voir l'offre");
   const pastille = offre?.pastille ?? null;
   const fin = etat.endsAt ? new Date(etat.endsAt).toISOString() : (offre?.fin ?? null);
@@ -263,7 +268,7 @@ export default function ApercuAppli({ etat, apercus, offre }: Props) {
               </div>
               <div style={{ padding: "14px 14px 14px" }}>
                 <div style={{ fontWeight: 900, fontSize: 18, lineHeight: 1.05, textTransform: "uppercase", letterSpacing: -0.3 }}>{titre}</div>
-                <div style={{ color: "#6b6b6b", fontSize: 11.5, marginTop: 6, lineHeight: 1.35 }}>{phrase}</div>
+                {phrase && <div style={{ color: "#6b6b6b", fontSize: 11.5, marginTop: 6, lineHeight: 1.35 }}>{phrase}</div>}
                 <div
                   style={{
                     marginTop: 12,
@@ -326,7 +331,7 @@ export default function ApercuAppli({ etat, apercus, offre }: Props) {
               <div style={{ padding: "14px 14px 0" }}>
                 <div style={{ fontSize: 16 }}>←</div>
                 <div style={{ fontWeight: 900, fontSize: 21, lineHeight: 1.02, textTransform: "uppercase", marginTop: 6, letterSpacing: -0.4 }}>{titre}</div>
-                <div style={{ fontSize: 11.5, marginTop: 6, lineHeight: 1.35, opacity: 0.95 }}>{phrase}</div>
+                {phrase && <div style={{ fontSize: 11.5, marginTop: 6, lineHeight: 1.35, opacity: 0.95 }}>{phrase}</div>}
               </div>
               <div style={{ height: 124, display: "flex", alignItems: "center", justifyContent: "center" }}>
                 {apercus.illustration ? (
@@ -373,7 +378,7 @@ export default function ApercuAppli({ etat, apercus, offre }: Props) {
               <div style={{ position: "relative", display: "flex", justifyContent: "space-between", gap: 8, padding: "14px 12px 0" }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 900, fontSize: 15, lineHeight: 1.08, textTransform: "uppercase" }}>{titre}</div>
-                  <div style={{ fontSize: 10, marginTop: 4, opacity: 0.82, lineHeight: 1.3 }}>{phrase}</div>
+                  {phrase && <div style={{ fontSize: 10, marginTop: 4, opacity: 0.82, lineHeight: 1.3 }}>{phrase}</div>}
                   <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}>
                     {fin && <EtiquetteTemps texte={reste} taille={10} />}
                     <span style={{ background: "rgba(255,255,255,0.14)", borderRadius: 9, fontSize: 9, fontWeight: 700, padding: "3px 7px", whiteSpace: "nowrap" }}>{bouton} →</span>

@@ -43,6 +43,9 @@ import {
 } from "../../../../features/promo_code/queries/promo-code.queries";
 import { useTogglePromoCodeMutation } from "../../../../features/promo_code/queries/promo-code.mutations";
 import { useAuthStore } from "../../../../features/users/hook/authStore";
+import PuceAffichage from "../Nouveautes/PuceAffichage";
+import { useToutesLesNouveautesQuery } from "../../../../features/news/queries/news.query";
+import { affichageDe } from "../../../../features/news/utils/affichage-offre";
 import { Action, Modules } from "../../../../features/users/types/auth.type";
 import type {
   PromoCode,
@@ -228,6 +231,10 @@ export default function PromoCodeDetail({ promo, onBack, onEdit }: PromoCodeDeta
   const peutModifier = useAuthStore((s) => s.can(Modules.PROMOTIONS, Action.UPDATE));
 
   const code = freshPromo ?? promo;
+
+  // Ce que les clients voient de ce code (30/11) : lu avec le droit Marketing.
+  const peutLireAffichage = useAuthStore((s) => s.can(Modules.MARKETING, Action.READ));
+  const { data: nouveautes } = useToutesLesNouveautesQuery(peutLireAffichage);
   const status = getPromoStatus(code);
   const statusCfg = statusConfig[status];
 
@@ -345,6 +352,15 @@ export default function PromoCodeDetail({ promo, onBack, onEdit }: PromoCodeDeta
                 </button>
               )}
             </div>
+            {peutLireAffichage && (
+              <div className="mt-2 empty:hidden">
+                <PuceAffichage
+                  nouveaute={code.is_public ? affichageDe(nouveautes, "PROMO_CODE", code.id) : null}
+                  publieSansAffichage={!!code.is_public && !!nouveautes}
+                  detaille
+                />
+              </div>
+            )}
             {code.description && (
               <p className="mt-2 text-sm text-gray-600">{code.description}</p>
             )}

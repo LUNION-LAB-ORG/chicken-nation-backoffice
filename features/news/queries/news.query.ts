@@ -28,6 +28,26 @@ export function useOffresAnnoncablesQuery(actif = true) {
   });
 }
 
+/**
+ * Toutes les nouveautés, pour retrouver l'affichage d'un code promo ou d'une
+ * offre de livraison depuis sa fiche et dans sa liste (30/11). Sous la clé
+ * « news » : toute écriture d'une nouveauté la rafraîchit.
+ */
+export function useToutesLesNouveautesQuery(actif = true) {
+  return useQuery<News[]>({
+    queryKey: ["news", "toutes"],
+    queryFn: () => newsApi.listAllNews(),
+    enabled: actif,
+    staleTime: 30_000,
+  });
+}
+
+/** Rafraîchit tout ce qui lit les nouveautés (listes, fiches des offres). */
+export function useRafraichirNouveautes() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: keys.all() });
+}
+
 export function useNewsQuery(id: string) {
   return useQuery<News>({
     queryKey: keys.detail(id),

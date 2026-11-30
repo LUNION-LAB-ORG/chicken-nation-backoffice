@@ -37,6 +37,11 @@ import type {
 import ProductTargetSelector from "@/components/gestion/Promos/ProductTargetSelector";
 import DashboardPageHeader from "@/components/ui/DashboardPageHeader";
 import PromoCodeDetail from "./PromoCodeDetail";
+import { ApercuAffichageOffre, BlocAffichageOffre, avecApercu } from "../Nouveautes/BlocAffichageOffre";
+import { useAffichageOffre } from "../Nouveautes/useAffichageOffre";
+import PuceAffichage from "../Nouveautes/PuceAffichage";
+import { useToutesLesNouveautesQuery } from "../../../../features/news/queries/news.query";
+import { affichagesParOffre, pastilleCode, phraseCode, titreCode } from "../../../../features/news/utils/affichage-offre";
 import { useAuthStore } from "../../../../features/users/hook/authStore";
 import { Action, Modules } from "../../../../features/users/types/auth.type";
 import { getAllMenus } from "@/services/menuService";
@@ -203,7 +208,8 @@ function PromoCodeFormModal({
 }: {
   promo: PromoCode | null;
   onClose: () => void;
-  onSubmit: (data: CreatePromoCodeDto) => void;
+  /** Enregistre le code et le rend : son identifiant sert à enregistrer son affichage. */
+  onSubmit: (data: CreatePromoCodeDto) => Promise<PromoCode>;
   isLoading: boolean;
 }) {
   const [form, setForm] = useState<PromoCodeFormData>(() => {
@@ -268,6 +274,33 @@ function PromoCodeFormModal({
     };
   }, []);
 
+  // Affichage sur l'appli et le site (30/11) : réglé ici, enregistré avec le code.
+  // Le titre et la phrase proposés suivent la remise saisie plus haut.
+  const textesAffichage = useMemo(
+    () => ({
+      titre: titreCode({ discount_type: form.discount_type, discount_value: form.discount_value || 0 }, form.product_target),
+      phrase: phraseCode(form.code),
+    }),
+    [form.discount_type, form.discount_value, form.product_target, form.code],
+  );
+  const affichage = useAffichageOffre({
+    type: "PROMO_CODE",
+    offreId: promo?.id ?? null,
+    publieAuDepart: promo?.is_public ?? false,
+    textes: textesAffichage,
+  });
+  const offreApercu = useMemo(
+    () => ({
+      pastille: pastilleCode({ discount_type: form.discount_type, discount_value: form.discount_value || 0 }),
+      code: form.code.trim() || null,
+      fin: form.expiration_date ? new Date(form.expiration_date).toISOString() : null,
+    }),
+    [form.discount_type, form.discount_value, form.code, form.expiration_date],
+  );
+  const large = avecApercu(affichage);
+  const [envoi, setEnvoi] = useState(false);
+  const occupe = isLoading || envoi;
+
   // Helpers ProductTargetSelector
   const handleMenuToggle = (menuId: string) => {
     setForm((prev) => ({
@@ -305,8 +338,9 @@ function PromoCodeFormModal({
     }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (occupe) return;
 
     if (!form.code.trim()) {
       toast.error("Le code est requis");
@@ -339,6 +373,12 @@ function PromoCodeFormModal({
       return;
     }
 
+    const problemeAffichage = affichage.erreur();
+    if (problemeAffichage) {
+      toast.error(problemeAffichage);
+      return;
+    }
+
     const targetType = productTargetToTargetType(form.product_target);
 
     const dto: CreatePromoCodeDto = {
@@ -353,7 +393,9 @@ function PromoCodeFormModal({
       start_date: new Date(form.start_date).toISOString(),
       expiration_date: new Date(form.expiration_date).toISOString(),
       is_active: form.is_active,
-      is_public: form.is_public,
+      // Publié = affiché : la coche du bloc d'affichage. Sans le droit
+      // Marketing, la valeur déjà enregistrée est gardée telle quelle.
+      is_public: affichage.disponible ? affichage.publie : form.is_public,
       restaurant_ids: form.restaurant_ids.length > 0 ? form.restaurant_ids : undefined,
       target_type: targetType,
       // En édition / création, on envoie toujours les listes pour que le backend
@@ -364,12 +406,35 @@ function PromoCodeFormModal({
         targetType === "CATEGORIES" ? form.selected_category_ids : [],
     };
 
-    onSubmit(dto);
+    // Le code d'abord (le serveur n'annonce qu'un code « à publier »), puis son affichage.
+    setEnvoi(true);
+    try {
+      let enregistre: PromoCode;
+      try {
+        enregistre = await onSubmit(dto);
+      } catch {
+        return; // l'erreur est déjà affichée par l'enregistrement du code
+      }
+      try {
+        await affichage.enregistrer(enregistre.id);
+      } catch (erreur) {
+        const detail = erreur instanceof Error ? erreur.message : "";
+        toast.error(
+          `Le code est enregistré, mais pas son affichage${detail ? ` : ${detail}` : "."}${promo ? "" : " Rouvrez le code pour réessayer."}`,
+        );
+        // En modification, la fenêtre reste ouverte pour réessayer ; un code
+        // tout juste créé ne doit pas être créé une seconde fois.
+        if (promo) return;
+      }
+      onClose();
+    } finally {
+      setEnvoi(false);
+    }
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 overflow-y-auto py-8">
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl mx-4">
+      <div className={`bg-white rounded-xl shadow-xl w-full mx-4 transition-[max-width] ${large ? "max-w-5xl" : "max-w-2xl"}`}>
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
           <h2 className="text-lg font-semibold text-gray-900">
@@ -381,7 +446,10 @@ function PromoCodeFormModal({
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-5 max-h-[70vh] overflow-y-auto">
+        <form onSubmit={handleSubmit} className="max-h-[70vh] overflow-y-auto">
+          <div className={`p-6 ${large ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]" : ""}`}>
+          <div className="space-y-5 min-w-0">
+          <h3 className="text-xs font-bold uppercase tracking-wide text-gray-400">Le code</h3>
           {/* Code */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Code promotionnel</label>
@@ -391,12 +459,12 @@ function PromoCodeFormModal({
                 value={form.code}
                 onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
                 placeholder="Ex: PROMO2026"
-                className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#F17922] focus:border-transparent font-mono tracking-wider"
+                className="flex-1 min-w-0 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#F17922] focus:border-transparent font-mono tracking-wider"
               />
               <button
                 type="button"
                 onClick={() => setForm({ ...form, code: generateRandomCode() })}
-                className="px-3 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm font-medium text-gray-700 transition-colors flex items-center gap-1.5"
+                className="shrink-0 px-3 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm font-medium text-gray-700 transition-colors flex items-center gap-1.5"
                 title="Générer un code aléatoire"
               >
                 <Sparkles size={16} />
@@ -417,8 +485,10 @@ function PromoCodeFormModal({
             />
           </div>
 
+          <div className="border-t border-gray-100" />
+          <h3 className="text-xs font-bold uppercase tracking-wide text-gray-400">La réduction</h3>
           {/* Discount type & value */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Type de réduction</label>
               <select
@@ -447,7 +517,7 @@ function PromoCodeFormModal({
           </div>
 
           {/* Min order & max discount */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Montant min. commande (FCFA)</label>
               <input
@@ -481,8 +551,10 @@ function PromoCodeFormModal({
             )}
           </div>
 
+          <div className="border-t border-gray-100" />
+          <h3 className="text-xs font-bold uppercase tracking-wide text-gray-400">Limites et période</h3>
           {/* Usage limits */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Utilisations max. (global)</label>
               <input
@@ -513,7 +585,7 @@ function PromoCodeFormModal({
           </div>
 
           {/* Dates */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Date de début</label>
               <input
@@ -575,31 +647,16 @@ function PromoCodeFormModal({
             </span>
           </div>
 
-          {/* Publier sur l'appli et le site : la vitrine « À la une » peut le montrer à tous (30/11) */}
-          <div className="flex items-start gap-3">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={form.is_public}
-              aria-label="Publier sur l'appli et le site"
-              onClick={() => setForm({ ...form, is_public: !form.is_public })}
-              className={`relative w-11 h-6 shrink-0 rounded-full transition-colors ${
-                form.is_public ? "bg-[#F17922]" : "bg-gray-300"
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
-                  form.is_public ? "translate-x-5" : "translate-x-0"
-                }`}
-              />
-            </button>
-            <span>
-              <span className="block text-sm text-gray-700">Publier sur l&apos;appli et le site</span>
-              <span className="block text-xs text-gray-500">
-                Coché, le code peut être annoncé à tous les clients : créez ensuite une nouveauté (Marketing, Nouveautés)
-                qui le désigne. Décoché, il n&apos;est montré nulle part et reste réservé à ceux qui le reçoivent.
-              </span>
-            </span>
+          <div className="border-t border-gray-100" />
+          {/* Affichage sur l'appli et le site : réglé ici, plus dans Nouveautés (30/11) */}
+          <BlocAffichageOffre affichage={affichage} />
+          </div>
+
+          {large && (
+            <div className="lg:sticky lg:top-0 lg:self-start">
+              <ApercuAffichageOffre affichage={affichage} offre={offreApercu} />
+            </div>
+          )}
           </div>
         </form>
 
@@ -607,17 +664,17 @@ function PromoCodeFormModal({
         <div className="flex justify-end gap-3 px-6 py-4 border-t border-gray-200">
           <button
             onClick={onClose}
-            disabled={isLoading}
+            disabled={occupe}
             className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
           >
             Annuler
           </button>
           <button
             onClick={handleSubmit as any}
-            disabled={isLoading}
+            disabled={occupe}
             className="px-4 py-2 text-sm font-medium text-blanc bg-[#F17922] rounded-lg hover:bg-[#d96810] transition-colors disabled:opacity-50 flex items-center gap-2"
           >
-            {isLoading && <RefreshCw size={14} className="animate-spin" />}
+            {occupe && <RefreshCw size={14} className="animate-spin" />}
             {promo ? "Mettre à jour" : "Créer"}
           </button>
         </div>
@@ -650,6 +707,11 @@ export default function CodesPromo() {
   const peutModifier = useAuthStore((s) => s.can(Modules.PROMOTIONS, Action.UPDATE));
   const peutSupprimer = useAuthStore((s) => s.can(Modules.PROMOTIONS, Action.DELETE));
 
+  // Ce que les clients voient de chaque code (30/11) : lu avec le droit Marketing.
+  const peutLireAffichage = useAuthStore((s) => s.can(Modules.MARKETING, Action.READ));
+  const { data: nouveautes } = useToutesLesNouveautesQuery(peutLireAffichage);
+  const affichages = useMemo(() => affichagesParOffre(nouveautes, "PROMO_CODE"), [nouveautes]);
+
   // Build query based on filters
   const effectiveQuery = useMemo<PromoCodeQuery>(() => {
     const q: PromoCodeQuery = { ...query };
@@ -671,22 +733,16 @@ export default function CodesPromo() {
   const promoCodes = promoCodesData?.data ?? [];
   const meta = promoCodesData?.meta;
 
+  // La fenêtre enregistre le code, puis son affichage, et se ferme elle-même.
   const handleCreate = useCallback(
-    (data: CreatePromoCodeDto) => {
-      createMutation.mutate(data, {
-        onSuccess: () => setShowCreateModal(false),
-      });
-    },
+    (data: CreatePromoCodeDto) => createMutation.mutateAsync(data),
     [createMutation],
   );
 
   const handleUpdate = useCallback(
     (data: CreatePromoCodeDto) => {
-      if (!editingPromo) return;
-      updateMutation.mutate(
-        { id: editingPromo.id, data },
-        { onSuccess: () => setEditingPromo(null) },
-      );
+      if (!editingPromo) return Promise.reject(new Error("Aucun code en modification"));
+      return updateMutation.mutateAsync({ id: editingPromo.id, data });
     },
     [editingPromo, updateMutation],
   );
@@ -888,16 +944,22 @@ export default function CodesPromo() {
                           <Copy size={14} className="text-gray-400" />
                         </button>
                       </div>
-                      {/* Badge ciblage produits */}
-                      {promo.target_type && promo.target_type !== "ALL_PRODUCTS" && (
-                        <div className="mt-1">
+                      {/* Badge ciblage produits, et ce que les clients en voient */}
+                      <div className="mt-1 flex flex-wrap gap-1 empty:hidden">
+                        {promo.target_type && promo.target_type !== "ALL_PRODUCTS" && (
                           <span className="inline-flex items-center gap-1 text-[10px] font-medium text-orange-700 bg-orange-50 border border-orange-100 px-1.5 py-0.5 rounded">
                             {promo.target_type === "SPECIFIC_PRODUCTS"
                               ? `${promo.promo_code_targeted_dishes?.length ?? 0} plat${(promo.promo_code_targeted_dishes?.length ?? 0) > 1 ? "s" : ""}`
                               : `${promo.promo_code_targeted_categories?.length ?? 0} catégorie${(promo.promo_code_targeted_categories?.length ?? 0) > 1 ? "s" : ""}`}
                           </span>
-                        </div>
-                      )}
+                        )}
+                        {peutLireAffichage && (
+                          <PuceAffichage
+                            nouveaute={promo.is_public ? affichages.get(promo.id) : null}
+                            publieSansAffichage={!!promo.is_public && !!nouveautes}
+                          />
+                        )}
+                      </div>
                     </td>
 
                     {/* Description */}

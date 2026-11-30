@@ -41,6 +41,19 @@ import { getAllCategories, type Category } from "@/services/categoryService";
 import type { MenuItem } from "@/types";
 import { useAuthStore } from "../../../../features/users/hook/authStore";
 import { Action, Modules } from "../../../../features/users/types/auth.type";
+import { ApercuAffichageOffre, BlocAffichageOffre, avecApercu } from "../Nouveautes/BlocAffichageOffre";
+import { useAffichageOffre } from "../Nouveautes/useAffichageOffre";
+import PuceAffichage from "../Nouveautes/PuceAffichage";
+import { useToutesLesNouveautesQuery } from "../../../../features/news/queries/news.query";
+import {
+  affichagesParOffre,
+  pastilleLivraison,
+  phraseLivraison,
+  titreLivraison,
+} from "../../../../features/news/utils/affichage-offre";
+
+/** Une offre « Call center uniquement » ne se montre ni dans l'appli ni sur le site. */
+const PAS_AFFICHABLE = "Une offre « Call center » ne s'affiche ni dans l'appli ni sur le site.";
 
 const TYPE_LABEL: Record<DeliveryOfferType, string> = {
   FREE_DELIVERY: "Livraison gratuite",
@@ -119,6 +132,11 @@ export default function DeliveryOffers() {
   const peutSupprimer = useAuthStore((s) => s.can(Modules.PROMOTIONS, Action.DELETE));
   const avecActions = peutModifier || peutSupprimer;
   const nbColonnes = avecActions ? 6 : 5;
+
+  // Ce que les clients voient de chaque offre (30/11) : lu avec le droit Marketing.
+  const peutLireAffichage = useAuthStore((s) => s.can(Modules.MARKETING, Action.READ));
+  const { data: nouveautes } = useToutesLesNouveautesQuery(peutLireAffichage);
+  const affichages = useMemo(() => affichagesParOffre(nouveautes, "DELIVERY_OFFER"), [nouveautes]);
 
   const offers = data?.data ?? [];
   const meta = data?.meta;
@@ -237,6 +255,11 @@ export default function DeliveryOffers() {
                       {describeCiblage(o) && (
                         <div className="mt-0.5 text-xs font-normal text-gray-400">{describeCiblage(o)}</div>
                       )}
+                      {peutLireAffichage && (
+                        <div className="mt-1 empty:hidden">
+                          <PuceAffichage nouveaute={affichages.get(o.id)} />
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <span className="inline-block px-2 py-0.5 rounded-full bg-orange-50 text-[#F17922] font-semibold text-xs">
@@ -347,7 +370,7 @@ export default function DeliveryOffers() {
           offer={null}
           isLoading={createM.isPending}
           onClose={() => setShowCreate(false)}
-          onSubmit={(dto) => createM.mutate(dto, { onSuccess: () => setShowCreate(false) })}
+          onSubmit={(dto) => createM.mutateAsync(dto)}
         />
       )}
       {peutModifier && editing && (
@@ -355,9 +378,7 @@ export default function DeliveryOffers() {
           offer={editing}
           isLoading={updateM.isPending}
           onClose={() => setEditing(null)}
-          onSubmit={(dto) =>
-            updateM.mutate({ id: editing.id, data: dto }, { onSuccess: () => setEditing(null) })
-          }
+          onSubmit={(dto) => updateM.mutateAsync({ id: editing.id, data: dto })}
         />
       )}
       {peutSupprimer && deleting && (
@@ -552,7 +573,8 @@ function OfferFormModal({
 }: {
   offer: DeliveryOffer | null;
   onClose: () => void;
-  onSubmit: (dto: CreateDeliveryOfferDto) => void;
+  /** Enregistre l'offre et la rend : son identifiant sert à enregistrer son affichage. */
+  onSubmit: (dto: CreateDeliveryOfferDto) => Promise<DeliveryOffer>;
   isLoading: boolean;
 }) {
   const { data: restaurantsResp } = useRestaurantListQuery();
@@ -724,8 +746,35 @@ function OfferFormModal({
       [key]: f[key].includes(v) ? f[key].filter((x) => x !== v) : [...f[key], v],
     }));
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // Affichage sur l'appli et le site (30/11) : réglé ici, enregistré avec l'offre.
+  // Le titre et la phrase proposés suivent la remise saisie plus haut.
+  const remise = useMemo(
+    () => ({
+      type: form.type,
+      value: form.type === "FREE_DELIVERY" ? 0 : form.value || 0,
+      price_tiers: form.type === "FIXED_PRICE" ? form.price_tiers : [],
+      min_order_amount: form.min_order_amount,
+    }),
+    [form.type, form.value, form.price_tiers, form.min_order_amount],
+  );
+  const textesAffichage = useMemo(() => ({ titre: titreLivraison(remise), phrase: phraseLivraison(remise) }), [remise]);
+  const affichage = useAffichageOffre({ type: "DELIVERY_OFFER", offreId: offer?.id ?? null, textes: textesAffichage });
+  const pasAffichable = form.channel === "CALL_CENTER" ? PAS_AFFICHABLE : null;
+  const offreApercu = useMemo(
+    () => ({
+      pastille: pastilleLivraison(remise),
+      code: null,
+      fin: form.expiration_date ? new Date(form.expiration_date).toISOString() : null,
+    }),
+    [remise, form.expiration_date],
+  );
+  const large = avecApercu(affichage, pasAffichable);
+  const [envoi, setEnvoi] = useState(false);
+  const occupe = isLoading || envoi;
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (occupe) return;
     if (!form.name.trim()) return toast.error("Le nom est requis");
     if (form.type === "PERCENTAGE" && (form.value <= 0 || form.value > 100))
       return toast.error("Le pourcentage doit être entre 1 et 100");
@@ -793,7 +842,35 @@ function OfferFormModal({
               .sort((a, b) => a.max_km - b.max_km)
           : [],
     };
-    onSubmit(dto);
+    // Une offre réservée au call center ne s'affiche pas : son affichage est retiré.
+    if (pasAffichable && affichage.publie) affichage.setPublie(false);
+    const problemeAffichage = pasAffichable ? null : affichage.erreur();
+    if (problemeAffichage) return toast.error(problemeAffichage);
+
+    // L'offre d'abord, puis son affichage.
+    setEnvoi(true);
+    try {
+      let enregistree: DeliveryOffer;
+      try {
+        enregistree = await onSubmit(dto);
+      } catch {
+        return; // l'erreur est déjà affichée par l'enregistrement de l'offre
+      }
+      try {
+        await affichage.enregistrer(enregistree.id, pasAffichable ? false : undefined);
+      } catch (erreur) {
+        const detail = erreur instanceof Error ? erreur.message : "";
+        toast.error(
+          `L'offre est enregistrée, mais pas son affichage${detail ? ` : ${detail}` : "."}${offer ? "" : " Rouvrez l'offre pour réessayer."}`,
+        );
+        // En modification, la fenêtre reste ouverte pour réessayer ; une offre
+        // tout juste créée ne doit pas être créée une seconde fois.
+        if (offer) return;
+      }
+      onClose();
+    } finally {
+      setEnvoi(false);
+    }
   };
 
   const input =
@@ -802,7 +879,7 @@ function OfferFormModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 overflow-y-auto py-8">
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl mx-4">
+      <div className={`bg-white rounded-xl shadow-xl w-full mx-4 transition-[max-width] ${large ? "max-w-5xl" : "max-w-2xl"}`}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
           <h2 className="text-lg font-semibold text-gray-900">
             {offer ? "Modifier l'offre" : "Nouvelle offre de livraison"}
@@ -813,7 +890,8 @@ function OfferFormModal({
         </div>
 
         <form onSubmit={handleSubmit} className="max-h-[74vh] overflow-y-auto">
-          <div className="p-6 space-y-6">
+          <div className={`p-6 ${large ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]" : ""}`}>
+          <div className="space-y-6 min-w-0">
             {/* Résumé en clair */}
             <div className="rounded-xl bg-orange-50 border border-orange-100 px-4 py-3 text-sm text-hex-9a4d12">
               {summary}
@@ -1060,15 +1138,27 @@ function OfferFormModal({
               </button>
               <span className="text-sm text-gray-700">{form.is_active ? "Offre active" : "Offre inactive"}</span>
             </div>
+
+            <div className="border-t border-gray-100" />
+
+            {/* Affichage sur l'appli et le site : réglé ici, plus dans Nouveautés (30/11) */}
+            <BlocAffichageOffre affichage={affichage} empeche={pasAffichable} />
+          </div>
+
+          {large && (
+            <div className="lg:sticky lg:top-0 lg:self-start">
+              <ApercuAffichageOffre affichage={affichage} offre={offreApercu} />
+            </div>
+          )}
           </div>
         </form>
 
         <div className="flex justify-end gap-3 px-6 py-4 border-t border-gray-200">
-          <button onClick={onClose} disabled={isLoading} className="px-4 py-2 text-sm bg-gray-100 rounded-lg">
+          <button onClick={onClose} disabled={occupe} className="px-4 py-2 text-sm bg-gray-100 rounded-lg">
             Annuler
           </button>
-          <button onClick={handleSubmit as unknown as () => void} disabled={isLoading} className="px-4 py-2 text-sm text-blanc bg-[#F17922] rounded-lg disabled:opacity-50 flex items-center gap-2">
-            {isLoading && <RefreshCw size={14} className="animate-spin" />}
+          <button onClick={handleSubmit as unknown as () => void} disabled={occupe} className="px-4 py-2 text-sm text-blanc bg-[#F17922] rounded-lg disabled:opacity-50 flex items-center gap-2">
+            {occupe && <RefreshCw size={14} className="animate-spin" />}
             {offer ? "Mettre à jour" : "Créer"}
           </button>
         </div>

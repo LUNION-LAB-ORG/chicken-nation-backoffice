@@ -25,6 +25,23 @@ export async function listNews(
   return api.get(`${BASE}${qs(query)}`);
 }
 
+/** Au-delà, on s'arrête : dix pages de cent couvrent des années d'annonces. */
+const PAGES_MAX = 10;
+
+/**
+ * TOUTES les nouveautés, page après page (30/11) : les fiches des codes promo
+ * et des offres de livraison y cherchent leur affichage, sans route de plus.
+ */
+export async function listAllNews(): Promise<News[]> {
+  const premiere = await listNews({ page: 1, limit: 100 });
+  const toutes = [...premiere.data];
+  const pages = Math.min(premiere.meta?.totalPages ?? 1, PAGES_MAX);
+  for (let page = 2; page <= pages; page += 1) {
+    toutes.push(...(await listNews({ page, limit: 100 })).data);
+  }
+  return toutes;
+}
+
 export async function getNews(id: string): Promise<News> {
   return api.get<News>(`${BASE}/${id}`);
 }

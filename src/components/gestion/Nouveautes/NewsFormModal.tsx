@@ -1,34 +1,41 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "react-hot-toast";
 import Modal from "@/components/ui/Modal";
+import { TabKey, useDashboardStore } from "@/store/dashboardStore";
 import {
   useCreateNewsMutation,
   useOffresAnnoncablesQuery,
   useUpdateNewsMutation,
 } from "../../../../features/news/queries/news.query";
-import type { Audience, Emplacement, News, TypeOffre } from "../../../../features/news/types/news.types";
+import type { News, TypeOffre } from "../../../../features/news/types/news.types";
 import {
-  AUDIENCES,
-  ChampImage,
-  EMPLACEMENTS,
   ETAT_VIDE,
   EtatFormulaire,
-  IMAGES,
   TYPES_OFFRE,
   dateCourte,
   erreurFormulaire,
   etatDepuis,
-  imagesManquantes,
-  offreDatee,
-  offreSurDesPlats,
   periodeDeLOffre,
-  versFormData,
 } from "../../../../features/news/utils/mise-en-avant";
-import { formatImageUrl } from "@/utils/imageHelpers";
-import { Check, Loader2, Upload, X } from "lucide-react";
+import { ArrowUpRight, Loader2 } from "lucide-react";
 import ApercuAppli from "./ApercuAppli";
+import {
+  AIDE,
+  CHAMP,
+  ChampBouton,
+  ChampsCible,
+  ChampsCouleurs,
+  ChampsDates,
+  ChampsEmplacements,
+  ChampsImages,
+  ChampsTexte,
+  Changer,
+  LIBELLE,
+  manquantesDe,
+} from "./ChampsAffichage";
+import { useImagesNouveaute } from "./useImagesNouveaute";
 
 interface Props {
   isOpen: boolean;
@@ -36,15 +43,15 @@ interface Props {
   editItem?: News | null;
 }
 
-type Fichiers = Record<ChampImage, File | null>;
-type Apercus = Record<ChampImage, string | null>;
-
-const AUCUN_FICHIER: Fichiers = { image: null, popupImage: null, illustration: null };
-const AUCUN_APERCU: Apercus = { image: null, popupImage: null, illustration: null };
-
-const CHAMP = "w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500";
-const LIBELLE = "block text-sm font-medium text-gray-700 mb-1.5";
-const AIDE = "text-[11px] text-gray-400 mt-1";
+/**
+ * Une offre qui se règle depuis sa propre fiche (30/11) : le code promo et
+ * l'offre de livraison portent leur affichage. Ici, on ne fait que le
+ * retrouver et le modifier ; on ne le crée pas.
+ */
+const DEPUIS_SA_FICHE: Partial<Record<TypeOffre, { ecran: TabKey; libelle: string }>> = {
+  PROMO_CODE: { ecran: "promo_code" as TabKey, libelle: "Codes promo" },
+  DELIVERY_OFFER: { ecran: "delivery_offers", libelle: "Offres de livraison" },
+};
 
 function Section({ titre, aide, children }: { titre: string; aide?: string; children: React.ReactNode }) {
   return (
@@ -59,84 +66,49 @@ function Section({ titre, aide, children }: { titre: string; aide?: string; chil
 export default function NewsFormModal({ isOpen, onClose, editItem }: Props) {
   const createMutation = useCreateNewsMutation();
   const updateMutation = useUpdateNewsMutation();
-  const { data: offres, isLoading: offresEnCours } = useOffresAnnoncablesQuery(isOpen);
+  const { data: offres } = useOffresAnnoncablesQuery(isOpen);
 
   const isEdit = !!editItem;
   const isPending = createMutation.isPending || updateMutation.isPending;
 
   const [etat, setEtat] = useState<EtatFormulaire>({ ...ETAT_VIDE });
-  const [fichiers, setFichiers] = useState<Fichiers>({ ...AUCUN_FICHIER });
-  const [apercus, setApercus] = useState<Apercus>({ ...AUCUN_APERCU });
-  /** Images déjà enregistrées que l'on retire. */
-  const [retirees, setRetirees] = useState<Record<ChampImage, boolean>>({ image: false, popupImage: false, illustration: false });
-  const entrees = useRef<Record<ChampImage, HTMLInputElement | null>>({ image: null, popupImage: null, illustration: null });
+  const images = useImagesNouveaute(editItem, isOpen);
+  const setActiveTab = useDashboardStore((s) => s.setActiveTab);
 
   useEffect(() => {
     setEtat(etatDepuis(editItem));
-    setFichiers({ ...AUCUN_FICHIER });
-    setRetirees({ image: false, popupImage: false, illustration: false });
-    setApercus({
-      image: editItem?.imageUrl ? formatImageUrl(editItem.imageUrl) : null,
-      popupImage: editItem?.popupImageUrl ? formatImageUrl(editItem.popupImageUrl) : null,
-      illustration: editItem?.illustrationUrl ? formatImageUrl(editItem.illustrationUrl) : null,
-    });
   }, [editItem, isOpen]);
 
-  const change = <K extends keyof EtatFormulaire>(cle: K, valeur: EtatFormulaire[K]) =>
-    setEtat((precedent) => ({ ...precedent, [cle]: valeur }));
+  const change: Changer = (cle, valeur) => setEtat((precedent) => ({ ...precedent, [cle]: valeur }));
 
-  const basculer = <T,>(liste: T[], valeur: T): T[] =>
-    liste.includes(valeur) ? liste.filter((v) => v !== valeur) : [...liste, valeur];
-
-  const choisirImage = (champ: ChampImage, e: React.ChangeEvent<HTMLInputElement>) => {
-    const fichier = e.target.files?.[0];
-    if (!fichier) return;
-    setFichiers((f) => ({ ...f, [champ]: fichier }));
-    setRetirees((r) => ({ ...r, [champ]: false }));
-    const lecteur = new FileReader();
-    lecteur.onload = () => setApercus((a) => ({ ...a, [champ]: lecteur.result as string }));
-    lecteur.readAsDataURL(fichier);
-  };
-
-  const retirerImage = (champ: ChampImage) => {
-    setFichiers((f) => ({ ...f, [champ]: null }));
-    setApercus((a) => ({ ...a, [champ]: null }));
-    setRetirees((r) => ({ ...r, [champ]: true }));
-    const entree = entrees.current[champ];
-    if (entree) entree.value = "";
+  /** Nouveauté d'un code promo ou d'une offre de livraison : son offre ne se change pas ici. */
+  const offreDeFiche = DEPUIS_SA_FICHE[etat.offerType] ?? null;
+  const ouvrir = (ecran: TabKey) => {
+    onClose();
+    setActiveTab(ecran);
   };
 
   const periode = periodeDeLOffre(etat, offres);
-  const manquantes = imagesManquantes(etat.placements, {
-    image: !!apercus.image,
-    popupImage: !!apercus.popupImage,
-    illustration: !!apercus.illustration,
-  });
-
-  /** Pourquoi un emplacement ne convient pas à l'offre choisie, ou null. */
-  const reserve = (emplacement: Emplacement): string | null => {
-    if (emplacement === "COUNTDOWN_BAR" && !offreDatee(etat.offerType) && !etat.endsAt) {
-      return "Demande une date de fin : une offre datée, ou la fin de l'annonce plus bas.";
-    }
-    if (emplacement === "DISH_BADGE" && !offreSurDesPlats(etat.offerType)) {
-      return "Demande un code promo, une offre de livraison ou les plats en promotion.";
-    }
-    return null;
-  };
+  const manquantes = manquantesDe(etat, images);
 
   const offreChoisie = useMemo(() => {
+    // Code ou offre d'une nouveauté existante : lus sur elle, même finis ou dépubliés.
     if (etat.offerType === "PROMO_CODE") {
       const code = offres?.codes.find((c) => c.id === etat.promoCodeId);
-      return code ? { pastille: code.pastille, code: code.code, fin: code.fin } : null;
+      if (code) return { pastille: code.pastille, code: code.code, fin: code.fin };
+      const lie = editItem?.promoCode;
+      return lie ? { pastille: lie.pastille, code: lie.code, fin: lie.expiration_date } : null;
     }
     if (etat.offerType === "DELIVERY_OFFER") {
       const offre = offres?.livraisons.find((o) => o.id === etat.deliveryOfferId);
-      return offre ? { pastille: offre.pastille, code: null, fin: offre.fin } : null;
+      if (offre) return { pastille: offre.pastille, code: null, fin: offre.fin };
+      const liee = editItem?.deliveryOffer;
+      return liee ? { pastille: liee.pastille, code: null, fin: liee.expiration_date } : null;
     }
     if (etat.offerType === "GAME") return offres?.jeu ? { pastille: "Jeu", code: null, fin: offres.jeu.fin } : null;
     if (etat.offerType === "DISH_PROMOTIONS") return { pastille: "Promo", code: null, fin: null };
     return null;
-  }, [etat.offerType, etat.promoCodeId, etat.deliveryOfferId, offres]);
+  }, [etat.offerType, etat.promoCodeId, etat.deliveryOfferId, offres, editItem]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -154,14 +126,7 @@ export default function NewsFormModal({ isOpen, onClose, editItem }: Props) {
       return;
     }
 
-    const formData = versFormData(etat, {
-      image: fichiers.image,
-      popupImage: fichiers.popupImage,
-      illustration: fichiers.illustration,
-      retirerPopupImage: isEdit && retirees.popupImage,
-      retirerIllustration: isEdit && retirees.illustration,
-    });
-    if (isEdit && retirees.image && !fichiers.image) formData.append("removeImage", "true");
+    const formData = images.versFormData(etat, isEdit);
 
     const fin = { onSuccess: () => onClose() };
     if (isEdit && editItem) updateMutation.mutate({ id: editItem.id, formData }, fin);
@@ -176,71 +141,75 @@ export default function NewsFormModal({ isOpen, onClose, editItem }: Props) {
             {/* Ce qu'elle annonce */}
             <Section
               titre="Offre liée"
-              aide="La nouveauté désigne une offre qui existe. Ses règles se règlent dans son écran d'origine."
+              aide={
+                offreDeFiche
+                  ? "Cette nouveauté affiche une offre. Ses règles et son affichage se règlent aussi depuis sa fiche."
+                  : "La nouveauté désigne une offre qui existe. Ses règles se règlent dans son écran d'origine."
+              }
             >
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {TYPES_OFFRE.map((type) => {
-                  const actif = etat.offerType === type.valeur;
-                  return (
-                    <button
-                      key={type.valeur}
-                      type="button"
-                      onClick={() => change("offerType", type.valeur as TypeOffre)}
-                      aria-pressed={actif}
-                      className={`text-left rounded-lg border px-3 py-2 transition-colors cursor-pointer ${
-                        actif ? "border-[#F17922] bg-orange-50" : "border-gray-200 hover:border-gray-300"
-                      }`}
-                    >
-                      <span className={`block text-sm font-medium ${actif ? "text-[#F17922]" : "text-gray-800"}`}>{type.libelle}</span>
-                      <span className="block text-[11px] text-gray-500 leading-snug mt-0.5">{type.aide}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {etat.offerType === "PROMO_CODE" && (
-                <div>
-                  <label className={LIBELLE} htmlFor="nouveaute-code">Code promo</label>
-                  <select
-                    id="nouveaute-code"
-                    className={CHAMP}
-                    value={etat.promoCodeId}
-                    onChange={(e) => change("promoCodeId", e.target.value)}
+              {offreDeFiche ? (
+                // Affichage d'un code promo ou d'une offre de livraison : l'offre ne se change pas ici.
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#F17922] bg-orange-50 px-3 py-2.5">
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium text-[#F17922]">
+                      {etat.offerType === "PROMO_CODE"
+                        ? `Code promo ${editItem?.promoCode?.code ?? ""}`
+                        : (editItem?.deliveryOffer?.name ?? "Offre de livraison")}
+                    </span>
+                    {offreChoisie && (
+                      <span className="block text-[11px] text-gray-600">
+                        {offreChoisie.pastille}
+                        {offreChoisie.fin ? ` · jusqu'au ${dateCourte(offreChoisie.fin)}` : ""}
+                      </span>
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => ouvrir(offreDeFiche.ecran)}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-gray-700 underline hover:text-gray-900 cursor-pointer"
                   >
-                    <option value="">{offresEnCours ? "Chargement..." : "Choisir un code"}</option>
-                    {(offres?.codes ?? []).map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.code} · {c.pastille} · jusqu&apos;au {dateCourte(c.fin)}
-                        {c.actif ? "" : " (désactivé)"}
-                      </option>
+                    Ouvrir {offreDeFiche.libelle}
+                    <ArrowUpRight size={13} />
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {TYPES_OFFRE.filter((type) => !DEPUIS_SA_FICHE[type.valeur]).map((type) => {
+                      const actif = etat.offerType === type.valeur;
+                      return (
+                        <button
+                          key={type.valeur}
+                          type="button"
+                          onClick={() => change("offerType", type.valeur as TypeOffre)}
+                          aria-pressed={actif}
+                          className={`text-left rounded-lg border px-3 py-2 transition-colors cursor-pointer ${
+                            actif ? "border-[#F17922] bg-orange-50" : "border-gray-200 hover:border-gray-300"
+                          }`}
+                        >
+                          <span className={`block text-sm font-medium ${actif ? "text-[#F17922]" : "text-gray-800"}`}>{type.libelle}</span>
+                          <span className="block text-[11px] text-gray-500 leading-snug mt-0.5">{type.aide}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs text-gray-600">
+                    Un code promo ou une offre de livraison s&apos;affiche depuis sa fiche :{" "}
+                    {Object.values(DEPUIS_SA_FICHE).map((fiche, rang) => (
+                      <React.Fragment key={fiche.ecran}>
+                        {rang > 0 && " ou "}
+                        <button
+                          type="button"
+                          onClick={() => ouvrir(fiche.ecran)}
+                          className="font-medium text-[#F17922] underline hover:text-hex-d96810 cursor-pointer"
+                        >
+                          {fiche.libelle}
+                        </button>
+                      </React.Fragment>
                     ))}
-                  </select>
-                  <p className={AIDE}>
-                    Seuls les codes cochés « Publier sur l&apos;appli et le site » sont proposés (Fidélisation, Codes promo).
-                    {!offresEnCours && (offres?.codes.length ?? 0) === 0 ? " Aucun code à publier en cours." : ""}
+                    .
                   </p>
-                </div>
-              )}
-
-              {etat.offerType === "DELIVERY_OFFER" && (
-                <div>
-                  <label className={LIBELLE} htmlFor="nouveaute-livraison">Offre de livraison</label>
-                  <select
-                    id="nouveaute-livraison"
-                    className={CHAMP}
-                    value={etat.deliveryOfferId}
-                    onChange={(e) => change("deliveryOfferId", e.target.value)}
-                  >
-                    <option value="">{offresEnCours ? "Chargement..." : "Choisir une offre"}</option>
-                    {(offres?.livraisons ?? []).map((o) => (
-                      <option key={o.id} value={o.id} disabled={!o.visible_clients}>
-                        {o.nom} · {o.pastille} · jusqu&apos;au {dateCourte(o.fin)}
-                        {!o.visible_clients ? " (call center uniquement)" : o.actif ? "" : " (désactivée)"}
-                      </option>
-                    ))}
-                  </select>
-                  <p className={AIDE}>La cible de l&apos;offre vaut aussi pour l&apos;annonce : une offre réservée aux étudiants n&apos;est montrée qu&apos;à eux.</p>
-                </div>
+                </>
               )}
 
               {periode && (
@@ -253,42 +222,9 @@ export default function NewsFormModal({ isOpen, onClose, editItem }: Props) {
 
             {/* Texte */}
             <Section titre="Texte">
-              <div>
-                <label className={LIBELLE} htmlFor="nouveaute-titre">Titre *</label>
-                <input
-                  id="nouveaute-titre"
-                  type="text"
-                  required
-                  className={CHAMP}
-                  placeholder="Ex: Nouveau menu disponible !"
-                  value={etat.title}
-                  onChange={(e) => change("title", e.target.value)}
-                />
-              </div>
-              <div>
-                <label className={LIBELLE} htmlFor="nouveaute-description">Description (optionnel)</label>
-                <textarea
-                  id="nouveaute-description"
-                  rows={2}
-                  className={`${CHAMP} resize-none`}
-                  placeholder="Détails de la nouveauté..."
-                  value={etat.content}
-                  onChange={(e) => change("content", e.target.value)}
-                />
-              </div>
+              <ChampsTexte etat={etat} change={change} />
               <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className={LIBELLE} htmlFor="nouveaute-bouton">Texte du bouton (optionnel)</label>
-                  <input
-                    id="nouveaute-bouton"
-                    type="text"
-                    maxLength={40}
-                    className={CHAMP}
-                    placeholder={etat.offerType === "NONE" ? "Découvrir" : "Voir l'offre"}
-                    value={etat.buttonLabel}
-                    onChange={(e) => change("buttonLabel", e.target.value)}
-                  />
-                </div>
+                <ChampBouton etat={etat} change={change} />
                 {etat.offerType === "NONE" && (
                   <div>
                     <label className={LIBELLE} htmlFor="nouveaute-lien">Lien (optionnel)</label>
@@ -311,32 +247,7 @@ export default function NewsFormModal({ isOpen, onClose, editItem }: Props) {
 
             {/* Emplacements */}
             <Section titre="Où l'afficher" aide="Un ou plusieurs endroits de l'appli.">
-              <div className="space-y-2">
-                {EMPLACEMENTS.map((emplacement) => {
-                  const coche = etat.placements.includes(emplacement.valeur);
-                  const motif = reserve(emplacement.valeur);
-                  return (
-                    <label
-                      key={emplacement.valeur}
-                      className={`flex items-start gap-3 rounded-lg border px-3 py-2.5 cursor-pointer transition-colors ${
-                        coche ? "border-[#F17922] bg-orange-50" : "border-gray-200 hover:border-gray-300"
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        className="mt-0.5 h-4 w-4 accent-[#F17922] cursor-pointer"
-                        checked={coche}
-                        onChange={() => change("placements", basculer(etat.placements, emplacement.valeur))}
-                      />
-                      <span className="min-w-0">
-                        <span className="block text-sm font-medium text-gray-800">{emplacement.libelle}</span>
-                        <span className="block text-[11px] text-gray-500 leading-snug">{emplacement.aide}</span>
-                        {coche && motif && <span className="block text-[11px] text-red-600 leading-snug mt-0.5">{motif}</span>}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
+              <ChampsEmplacements etat={etat} change={change} />
             </Section>
 
             {/* Images */}
@@ -344,169 +255,18 @@ export default function NewsFormModal({ isOpen, onClose, editItem }: Props) {
               titre="Images"
               aide="Elles servent aux écrans de l'appli. Respectez le format pour qu'elles ne soient pas rognées."
             >
-              <div className="grid gap-4 sm:grid-cols-2">
-                {IMAGES.map((image) => {
-                  const apercu = apercus[image.champ];
-                  const utile = EMPLACEMENTS.some((e) => e.image === image.champ && etat.placements.includes(e.valeur));
-                  const manque = manquantes.includes(image.champ);
-                  return (
-                    <div key={image.champ} className={image.champ === "image" ? "sm:col-span-2" : ""}>
-                      <div className="flex items-center justify-between gap-2 mb-1.5">
-                        <span className="text-sm font-medium text-gray-700">{image.libelle}</span>
-                        {utile && (
-                          <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${manque ? "bg-red-50 text-red-600" : "bg-green-50 text-green-700"}`}>
-                            {manque ? "À ajouter" : "Utilisée"}
-                          </span>
-                        )}
-                      </div>
-                      {apercu ? (
-                        <div
-                          className={`relative rounded-xl overflow-hidden border border-gray-100 ${image.champ === "illustration" ? "bg-[#F17922] max-w-[220px]" : "bg-gray-100"}`}
-                          style={{ aspectRatio: image.ratio }}
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={apercu}
-                            alt={image.libelle}
-                            className={`w-full h-full ${image.champ === "illustration" ? "object-contain p-3" : "object-cover"}`}
-                          />
-                          <div className="absolute top-2 right-2 flex gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => entrees.current[image.champ]?.click()}
-                              className="h-8 px-2.5 rounded-full bg-black/55 text-blanc text-[11px] font-medium hover:bg-black/70 cursor-pointer"
-                            >
-                              Remplacer
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => retirerImage(image.champ)}
-                              className="w-8 h-8 rounded-full bg-black/55 text-blanc flex items-center justify-center hover:bg-black/70 cursor-pointer"
-                              aria-label={`Retirer : ${image.libelle}`}
-                            >
-                              <X size={16} />
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => entrees.current[image.champ]?.click()}
-                          className={`w-full border-2 border-dashed rounded-xl flex flex-col items-center justify-center gap-1.5 px-3 hover:border-[#F17922] hover:bg-orange-50/30 transition-all cursor-pointer ${
-                            manque ? "border-red-300" : "border-gray-200"
-                          } ${image.champ === "illustration" ? "max-w-[220px]" : ""}`}
-                          style={{ aspectRatio: image.ratio }}
-                        >
-                          <Upload size={22} className="text-gray-400" />
-                          <span className="text-sm text-gray-500 text-center">Cliquer pour ajouter une image</span>
-                        </button>
-                      )}
-                      <p className={AIDE}>{image.format}</p>
-                      <p className="text-[11px] text-gray-500 leading-snug">{image.sert}</p>
-                      <input
-                        ref={(element) => {
-                          entrees.current[image.champ] = element;
-                        }}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => choisirImage(image.champ, e)}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
+              <ChampsImages etat={etat} images={images} />
             </Section>
 
             {/* Couleurs */}
             <Section titre="Couleurs" aide="Fond de la page de l'offre et du bloc « Offres du moment ». Vide : les couleurs de l'appli.">
-              <div className="grid gap-4 sm:grid-cols-2">
-                {(
-                  [
-                    { cle: "backgroundColor", libelle: "Couleur de fond", defaut: "#F17922" },
-                    { cle: "textColor", libelle: "Couleur du texte", defaut: "#FFFFFF" },
-                  ] as const
-                ).map((couleur) => (
-                  <div key={couleur.cle}>
-                    <span className={LIBELLE}>{couleur.libelle}</span>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        aria-label={couleur.libelle}
-                        className="h-10 w-12 rounded-lg border border-gray-300 bg-transparent cursor-pointer"
-                        value={etat[couleur.cle] || couleur.defaut}
-                        onChange={(e) => change(couleur.cle, e.target.value.toUpperCase())}
-                      />
-                      <span className="text-sm text-gray-700 tabular-nums">{etat[couleur.cle] || "Par défaut"}</span>
-                      {etat[couleur.cle] && (
-                        <button
-                          type="button"
-                          onClick={() => change(couleur.cle, "")}
-                          className="ml-auto text-xs text-gray-500 underline hover:text-gray-700 cursor-pointer"
-                        >
-                          Par défaut
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <ChampsCouleurs etat={etat} change={change} />
             </Section>
 
             {/* Cible et période propres */}
             <Section titre="Pour qui, et quand">
-              {etat.offerType === "DELIVERY_OFFER" ? (
-                <p className="text-xs text-gray-600">La cible est celle de l&apos;offre de livraison.</p>
-              ) : (
-                <div>
-                  <span className={LIBELLE}>Clients visés</span>
-                  <div className="flex flex-wrap gap-2">
-                    {AUDIENCES.map((audience) => {
-                      const coche = etat.audiences.includes(audience.valeur);
-                      return (
-                        <button
-                          key={audience.valeur}
-                          type="button"
-                          aria-pressed={coche}
-                          onClick={() => change("audiences", basculer(etat.audiences, audience.valeur as Audience))}
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
-                            coche ? "border-[#F17922] bg-orange-50 text-[#F17922]" : "border-gray-200 text-gray-700 hover:border-gray-300"
-                          }`}
-                        >
-                          {coche && <Check size={12} />}
-                          {audience.libelle}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className={AIDE}>{etat.audiences.length === 0 ? "Aucune case cochée : tout le monde, invités compris." : "Seuls ces clients, connectés, la voient."}</p>
-                </div>
-              )}
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className={LIBELLE} htmlFor="nouveaute-debut">Début de l&apos;annonce (optionnel)</label>
-                  <input
-                    id="nouveaute-debut"
-                    type="datetime-local"
-                    className={CHAMP}
-                    value={etat.startsAt}
-                    onChange={(e) => change("startsAt", e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label className={LIBELLE} htmlFor="nouveaute-fin">Fin de l&apos;annonce (optionnel)</label>
-                  <input
-                    id="nouveaute-fin"
-                    type="datetime-local"
-                    className={CHAMP}
-                    value={etat.endsAt}
-                    onChange={(e) => change("endsAt", e.target.value)}
-                  />
-                </div>
-              </div>
-              {offreDatee(etat.offerType) && (
-                <p className={AIDE}>Avec une offre datée, l&apos;annonce s&apos;éteint au plus tôt des deux : sa fin ou celle de l&apos;offre.</p>
-              )}
+              <ChampsCible etat={etat} change={change} />
+              <ChampsDates etat={etat} change={change} />
             </Section>
 
             {/* Active toggle */}
@@ -534,7 +294,7 @@ export default function NewsFormModal({ isOpen, onClose, editItem }: Props) {
 
           {/* Aperçu dans l'appli */}
           <div className="lg:sticky lg:top-0 lg:self-start">
-            <ApercuAppli etat={etat} apercus={apercus} offre={offreChoisie} />
+            <ApercuAppli etat={etat} apercus={images.apercus} offre={offreChoisie} />
           </div>
         </div>
 

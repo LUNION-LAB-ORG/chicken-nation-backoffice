@@ -77,6 +77,7 @@ html.sans-transition * {
   --color-hex-cce3fd: #cce3fd;
   --color-hex-cdebd9: #cdebd9;
   --color-hex-d8d8d8: #d8d8d8;
+  --color-hex-d96810: #d96810;
   --color-hex-d96a1c: #d96a1c;
   --color-hex-d96a1d: #d96a1d;
   --color-hex-d9d9d9: #d9d9d9;
@@ -380,6 +381,7 @@ html.dark {
   --color-hex-cce3fd: #273e58;
   --color-hex-cdebd9: #314f3d;
   --color-hex-d8d8d8: #3b414d;
+  --color-hex-d96810: #f5b27e;
   --color-hex-d96a1c: #eeac7d;
   --color-hex-d96a1d: #eeab7d;
   --color-hex-d9d9d9: #3b414d;
@@ -669,6 +671,7 @@ html.dark .palette-claire {
   --color-hex-cce3fd: #cce3fd;
   --color-hex-cdebd9: #cdebd9;
   --color-hex-d8d8d8: #d8d8d8;
+  --color-hex-d96810: #d96810;
   --color-hex-d96a1c: #d96a1c;
   --color-hex-d96a1d: #d96a1d;
   --color-hex-d9d9d9: #d9d9d9;
