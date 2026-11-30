@@ -100,7 +100,9 @@ export const ApiMenuDataSchema = z.object({
   supplements: z.unknown().optional(),
   reviews: z.array(z.string()).optional(),
   total_reviews: z.number().optional(),
-  promotion_price: z.number().optional(),
+  // Vide (`null`) pour un plat qui n'a jamais eu de promotion : sans cela, le
+  // plat était refusé puis écarté en silence de la liste et des sélecteurs (30/11).
+  promotion_price: z.number().nullable().optional(),
   is_promotion: z.boolean().optional(),
   promotion_ends_at: z.string().nullable().optional(),
   dish_supplements: z.array(z.any()).optional(),
