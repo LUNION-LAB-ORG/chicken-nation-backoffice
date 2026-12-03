@@ -44,6 +44,44 @@ export function delaiLisible(minutes: number): string {
   return m === 0 ? `${s} s` : `${m} min ${String(s).padStart(2, "0")}`;
 }
 
+/**
+ * Ce que l'onglet dit du son (03/12) : un panier s'affiche tout de suite avec
+ * ses actions ; le son ne vient qu'après le délai, si personne ne s'en occupe.
+ */
+export function texteDelaiSon(delaiMinutes: number): string {
+  return delaiMinutes > 0
+    ? `Le son retentit ${delaiLisible(delaiMinutes)} après la commande si personne ne s'en occupe.`
+    : "Le son retentit dès la commande.";
+}
+
+/**
+ * Le son de ce groupe n'est pas encore dû (03/12) : le panier vient d'être
+ * créé, ou un paiement vient d'y être tenté. Il est déjà à relancer, avec ses
+ * actions. Serveur plus ancien : champ absent, lu comme « son dû ».
+ */
+export function sonEnAttente(g: Pick<GroupeRelance, "etat" | "son_le">, maintenant: number): boolean {
+  if (g.etat !== "A_RELANCER" || !g.son_le) return false;
+  const le = Date.parse(g.son_le);
+  return Number.isFinite(le) && le > maintenant;
+}
+
+/**
+ * Temps restant avant le son, à dix secondes près (le rythme de l'horloge de
+ * l'écran) : « 1 min 20 », « 40 s ». Arrondi vers le bas : l'horloge de
+ * l'écran peut avoir dix secondes de retard, et lire « 1 min 40 » pour un
+ * délai réglé à 1 min 30 ferait douter du réglage.
+ */
+export function resteAvantSon(iso: string, maintenant: number): string {
+  const ms = Date.parse(iso) - maintenant;
+  if (!Number.isFinite(ms) || ms < 10_000) return "quelques secondes";
+  return delaiLisible((Math.floor(ms / 10_000) * 10) / 60);
+}
+
+/** Groupes à relancer dont le son est dû : ceux que le rappel sonore concerne. */
+export function groupesASonner(groupes: GroupeRelance[] | undefined, maintenant: number): GroupeRelance[] {
+  return (groupes ?? []).filter((g) => g.etat === "A_RELANCER" && !sonEnAttente(g, maintenant));
+}
+
 const minutesDepuis = (iso: string, maintenant: number) => (maintenant - Date.parse(iso)) / MINUTE;
 
 /** « depuis 4 min », « depuis 1 h 12 » ; l'âge se lit sur la création du panier. */

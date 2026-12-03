@@ -19,7 +19,7 @@ import {
 import { useRelanceSonStore } from "../stores/relance-son.store";
 import { useRelanceUiStore } from "../stores/relance-ui.store";
 import { RelancesReponse } from "../types/relance.types";
-import { cleAlerte, reglesDe, texteBandeau } from "../utils/relance";
+import { cleAlerte, groupesASonner, reglesDe, texteBandeau } from "../utils/relance";
 
 /**
  * Son des relances, côté navigateur : UNE sonnerie par poste pour chaque
@@ -253,8 +253,12 @@ export function useSonRelances(data: RelancesReponse | undefined) {
   }, []);
 
   // Un booléen, pas le nombre : la minuterie du rappel ne doit pas repartir
-  // de zéro à chaque commande prise ou alertée.
-  const aDesRelances = (data?.compteurs?.a_relancer ?? 0) > 0;
+  // de zéro à chaque commande prise ou alertée. Un panier tout juste créé,
+  // dont le son n'est pas encore dû, ne compte pas (03/12) : il est listé avec
+  // ses actions, mais rien ne sonne avant le délai.
+  // Lu sur la réponse (`son_le` nul = son dû), sans horloge : la liste est
+  // relue à chaque son dû (`prochaine_echeance`).
+  const aDesRelances = (data?.groupes ?? []).some((g) => g.etat === "A_RELANCER" && !g.son_le);
   const rappelMinutes = reglesDe(data).rappel_minutes;
 
   // Plus rien à relancer : inutile de faire clignoter le titre.
@@ -271,8 +275,8 @@ export function useSonRelances(data: RelancesReponse | undefined) {
     if (sonCoupe || rappelMinutes <= 0 || !aDesRelances) return;
     const periode = rappelMinutes * 60_000;
     const id = window.setInterval(() => {
-      if ((etat.current.data?.compteurs?.a_relancer ?? 0) === 0 || etat.current.sonCoupe) return;
       const maintenant = Date.now() + useRelanceUiStore.getState().ecartHorloge;
+      if (groupesASonner(etat.current.data?.groupes, maintenant).length === 0 || etat.current.sonCoupe) return;
       void avecVerrou([`rappel-${Math.floor(maintenant / periode)}`], async () => {
         const joue = await jouerSon();
         clignoterSiInactive();
@@ -295,7 +299,7 @@ export function useSonRelances(data: RelancesReponse | undefined) {
     if (ouvertureFaite.current || !data) return;
     ouvertureFaite.current = true;
     if (sonCoupe) return;
-    const cles = data.groupes.filter((g) => g.etat === "A_RELANCER").map(cleAlerte);
+    const cles = groupesASonner(data.groupes, Date.now() + useRelanceUiStore.getState().ecartHorloge).map(cleAlerte);
     if (cles.length === 0) return;
     if (cles.every(dejaJouee)) {
       if (lectureBloquee()) useRelanceUiStore.getState().setSonBloque(true);

@@ -11,6 +11,11 @@
 
 import type { CanalCommande } from "../utils/canal-commande";
 
+/**
+ * « EN_COURS » (paiement en cours, sans action possible) n'est plus envoyé
+ * depuis le 03/12 : un panier est à relancer dès sa création. Gardé pour un
+ * serveur plus ancien.
+ */
 export type EtatRelance = "A_RELANCER" | "PRIS" | "EN_COURS";
 
 export type RaisonIgnorer =
@@ -23,6 +28,7 @@ export type RaisonIgnorer =
 
 /** Réglages appliqués par le serveur ; les textes de l'écran s'en déduisent. */
 export interface ReglesRelance {
+  /** Délai avant le SON, depuis la création du panier (03/12) ; 0 : tout de suite. Réglé dans Paramètres. */
   delai_minutes: number;
   duree_prise_minutes: number;
   rappel_minutes: number;
@@ -145,6 +151,12 @@ export interface GroupeRelance {
    */
   cle: string;
   etat: EtatRelance;
+  /**
+   * Groupe à relancer dont le son n'est pas encore dû (03/12) : instant où il
+   * retentira si personne ne s'en occupe. `null` : le son est dû, ou le groupe
+   * est pris. Absent d'un serveur plus ancien.
+   */
+  son_le?: string | null;
   tete: BrouillonLigne;
   autres: BrouillonLigne[];
   alerte_le: string | null;
@@ -163,12 +175,12 @@ export interface RelancesReponse {
   /** Horloge du serveur : l'écran s'y recale pour afficher les âges. */
   maintenant: string;
   regles: ReglesRelance;
-  /** Prochain passage d'un paiement en cours au délai, ou prochaine fin de prise. */
+  /** Prochain son dû, ou prochaine fin de prise. */
   prochaine_echeance: string | null;
   compteurs: CompteursRelance;
   /**
    * Triés par le serveur : pris par moi, à confirmer, à relancer (plus ancien
-   * d'abord), pris par d'autres, en cours.
+   * d'abord), pris par d'autres.
    */
   groupes: GroupeRelance[];
 }

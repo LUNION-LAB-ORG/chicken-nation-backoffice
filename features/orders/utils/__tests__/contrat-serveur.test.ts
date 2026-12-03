@@ -25,12 +25,12 @@ mock.module('@/services/api', () => ({
 
 const { REPONSE_RELANCES } = await import('./contrat-serveur.exemple');
 const { actionsRelance, repriseALaLivraison } = await import('../relance-actions');
-const { texteBandeau, textePaiementEnLigne } = await import('../relance');
+const { groupesASonner, sonEnAttente, texteBandeau, textePaiementEnLigne } = await import('../relance');
 const { relanceAPI } = await import('../../apis/relance.api');
 const { ignorerRelanceSchema } = await import('../../schemas/ignorer-relance.schema');
 
 const maintenant = Date.parse(REPONSE_RELANCES.maintenant);
-const [yao, awa, ble] = REPONSE_RELANCES.groupes;
+const [yao, awa, ble, koffi] = REPONSE_RELANCES.groupes;
 
 describe('contrat serveur : GET /orders/relances', () => {
   test('ordre du serveur : les commandes à confirmer avant le panier en ligne', () => {
@@ -38,7 +38,21 @@ describe('contrat serveur : GET /orders/relances', () => {
       ['ORD-261019-00003', true],
       ['ORD-261019-00002', true],
       ['ORD-261019-00005', false],
+      ['ORD-261019-00006', false],
     ]);
+  });
+
+  test('panier créé il y a 30 s (03/12) : déjà à relancer avec ses actions, seul son son attend', () => {
+    expect(koffi.etat).toBe('A_RELANCER');
+    for (const estAdmin of [false, true]) {
+      expect(actionsRelance(koffi, { estAdmin })).toEqual(['prendre', 'ignorer', 'ouvrir']);
+    }
+    // Le son retentira 1 min 30 après sa création : pas encore.
+    expect(sonEnAttente(koffi, maintenant)).toBe(true);
+    expect(sonEnAttente(koffi, Date.parse('2026-10-19T12:01:00.000Z'))).toBe(false);
+    // Les trois autres ont leur son dû : le rappel sonore ne concerne qu'eux.
+    expect([yao, awa, ble].map((g) => sonEnAttente(g, maintenant))).toEqual([false, false, false]);
+    expect(groupesASonner(REPONSE_RELANCES.groupes, maintenant).map((g) => g.cle)).toEqual([yao.cle, awa.cle, ble.cle]);
   });
 
   test('boutons : « Annuler la commande » à la place d’« Ignorer » sur une commande à confirmer', () => {
@@ -80,7 +94,7 @@ describe('contrat serveur : GET /orders/relances', () => {
 
   test('notification du système : « dont 2 à confirmer »', () => {
     const t = texteBandeau(REPONSE_RELANCES.groupes, maintenant);
-    expect(t).toStartWith('3 commandes à relancer, la plus ancienne');
+    expect(t).toStartWith('4 commandes à relancer, la plus ancienne');
     expect(t).toContain('dont 2 à confirmer');
   });
 

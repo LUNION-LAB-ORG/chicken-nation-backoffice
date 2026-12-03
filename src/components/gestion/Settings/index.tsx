@@ -20,6 +20,7 @@ const Chargement = () => (
 // les options de `dynamic` soient écrites en ligne, à chaque appel.
 const EmailSettings = dynamic(() => import("./tabs/EmailSettings"), { loading: Chargement });
 const OrderSettings = dynamic(() => import("./tabs/OrderSettings"), { loading: Chargement });
+const RelanceSettings = dynamic(() => import("./tabs/RelanceSettings"), { loading: Chargement });
 const DeliverySettings = dynamic(() => import("./tabs/DeliverySettings"), { loading: Chargement });
 const MobileAppSettings = dynamic(() => import("./tabs/MobileAppSettings"), { loading: Chargement });
 const PaymentSettings = dynamic(() => import("./tabs/PaymentSettings"), { loading: Chargement });
@@ -55,7 +56,8 @@ const CANAUX_DES_COMMANDES: Record<string, "APP" | "WEB"> = {
  * Vente > Paiements, les frais de livraison et la coupure temporaire de la
  * livraison dans Livraison > Frais et disponibilité, les types de commande
  * dans Vente > Commandes de l'appli et Commandes du site (un paramétrage par
- * canal).
+ * canal), le délai avant le son d'un panier à relancer dans Vente > Relances
+ * (03/12).
  */
 const GROUPES: GroupeParametres[] = [
   {
@@ -63,11 +65,12 @@ const GROUPES: GroupeParametres[] = [
     label: "Vente",
     Icon: ShoppingBag,
     description:
-      "Ce que les clients peuvent commander et comment ils paient : un paramétrage pour l'application, un pour le site. Puis les frais et le paiement en ligne.",
+      "Ce que les clients peuvent commander et comment ils paient : un paramétrage pour l'application, un pour le site. Puis les frais, le paiement en ligne et la relance des paniers non payés.",
     onglets: [
       { key: "orders", label: "Commandes de l'appli" },
       { key: "orders_site", label: "Commandes du site" },
       { key: "payment", label: "Paiements" },
+      { key: "relances", label: "Relances" },
     ],
   },
   {
@@ -182,6 +185,7 @@ const Settings: React.FC = () => {
               passe de l'un à l'autre, les saisies ne sont pas perdues. */}
           {canalDesCommandes && <OrderSettings canal={canalDesCommandes} />}
           {onglet === "payment" && <PaymentSettings />}
+          {onglet === "relances" && <RelanceSettings />}
           {/* Un seul écran pour les trois volets : il reste monté quand on
               change de volet, les saisies non enregistrées ne sont pas perdues. */}
           {voletLivraison && <DeliverySettings volet={voletLivraison} />}

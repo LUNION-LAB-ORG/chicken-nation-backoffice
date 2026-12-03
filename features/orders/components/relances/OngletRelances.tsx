@@ -16,7 +16,7 @@ import { GroupeRelance } from "../../types/relance.types";
 import { OrderTable } from "../../types/ordersTable.types";
 import { estDuSite } from "../../utils/canal-commande";
 import { mapApiOrderToUiOrder } from "../../utils/orderMapper";
-import { avertissementRepriseEnLigne, delaiLisible, reglesDe } from "../../utils/relance";
+import { avertissementRepriseEnLigne, delaiLisible, reglesDe, texteDelaiSon } from "../../utils/relance";
 import { repriseALaLivraison } from "../../utils/relance-actions";
 import { commandeCorrespond, reperesDeBrouillon } from "../../utils/recherche-commande";
 import { LigneRecherche } from "../filtrage/LigneRecherche";
@@ -62,6 +62,8 @@ const Section = ({
  * payer à la livraison que l'équipe doit confirmer, regroupés par client.
  * L'état de chaque groupe vient du serveur ; l'écran ne filtre que par
  * restaurant (une seule lecture « tous restaurants » pour toute l'interface).
+ * Depuis le 03/12, un panier est listé avec ses actions dès sa création : le
+ * délai des Paramètres ne retarde plus que le son.
  * Pas de section à part pour les commandes à confirmer : le serveur les range
  * en tête de « À relancer ».
  */
@@ -181,8 +183,7 @@ export function OngletRelances({
       {/* Barre d'outils */}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <p className="text-xs text-gray-500">
-          Appel conseillé {delaiLisible(regles.delai_minutes)} après la commande. Une commande prise se libère seule au bout
-          de{" "}
+          {texteDelaiSon(regles.delai_minutes)} Une commande prise se libère seule au bout de{" "}
           {regles.duree_prise_minutes} min.
         </p>
         <div className="flex flex-wrap items-center gap-2">
@@ -236,14 +237,15 @@ export function OngletRelances({
         </div>
       ) : groupes.length === 0 && recherche ? null : groupes.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
-          Aucune commande à relancer. Les paniers non payés apparaissent ici {delaiLisible(regles.delai_minutes)} après
-          leur création, les commandes à payer à la livraison tout de suite.
+          Aucune commande à relancer. Les paniers non payés et les commandes à payer à la livraison apparaissent ici
+          dès leur création.
         </p>
       ) : (
         <div className="space-y-6">
           {miens.length > 0 && <Section titre="Vous vous en occupez">{miens.map(ligne)}</Section>}
           {aRelancer.length > 0 && <Section titre={`À relancer (${aRelancer.length})`}>{aRelancer.map(ligne)}</Section>}
           {equipe.length > 0 && <Section titre={`Prises par l'équipe (${equipe.length})`}>{equipe.map(ligne)}</Section>}
+          {/* Serveur d'avant le 03/12 seulement : un panier est maintenant à relancer dès sa création. */}
           {enCours.length > 0 && (
             <Section
               titre={`Paiement en cours (${enCours.length})`}

@@ -28,6 +28,8 @@ import {
   lieuPaiementReception,
   pastilleAnnulation,
   reste,
+  resteAvantSon,
+  sonEnAttente,
   texteCommandeRecente,
   textePaiementEnLigne,
   textePaiementSignale,
@@ -119,6 +121,8 @@ function texteEtat(g: GroupeRelance, maintenant: number): string {
       ? `Vous vous en occupez, encore ${reste(g.prise.expire_le, maintenant)}`
       : `Prise par ${g.prise.par.fullname}, libérée dans ${reste(g.prise.expire_le, maintenant)}`;
   }
+  // Panier tout juste créé (03/12) : déjà à relancer, le son n'a pas encore retenti.
+  if (g.son_le && sonEnAttente(g, maintenant)) return `À relancer, son dans ${resteAvantSon(g.son_le, maintenant)}`;
   return "À relancer";
 }
 
