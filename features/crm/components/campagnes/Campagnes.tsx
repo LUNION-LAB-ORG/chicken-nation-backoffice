@@ -56,7 +56,7 @@ export function Campagnes({
       {edition && <FormCampagne key={edition.campagne?.id ?? "nouvelle"} ouvert campagne={edition.campagne} onFermer={() => setEdition(null)} />}
       {equipe && <EquipeCampagne key={equipe.id} c={equipe} ouvert onFermer={() => setEquipe(null)} estGestionnaire={estGestionnaire} />}
       {!onOuvrirFiche && (
-        <FicheContact id={fiche?.id ?? null} telephone={fiche?.telephone} onFermer={() => setFiche(null)} estGestionnaire={estGestionnaire} />
+        <FicheContact id={fiche?.id ?? null} telephone={fiche?.telephone} onFermer={() => setFiche(null)} onOuvrir={(id) => setFiche({ id })} estGestionnaire={estGestionnaire} />
       )}
     </>
   );

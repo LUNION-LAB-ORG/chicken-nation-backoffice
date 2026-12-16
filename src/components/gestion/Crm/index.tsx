@@ -203,7 +203,7 @@ export default function Crm() {
       </>
       )}
 
-      <FicheContact id={fiche?.id ?? null} telephone={fiche?.telephone} onFermer={() => setFiche(null)} estGestionnaire={estGestionnaire} />
+      <FicheContact id={fiche?.id ?? null} telephone={fiche?.telephone} onFermer={() => setFiche(null)} onOuvrir={setFicheId} estGestionnaire={estGestionnaire} />
     </div>
   );
 }

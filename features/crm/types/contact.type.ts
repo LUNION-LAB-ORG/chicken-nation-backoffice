@@ -383,6 +383,19 @@ export interface IIdentiteMaj {
   sur_le_compte: boolean;
 }
 
+/** Corriger le numéro d'un contact sans compte : saisie libre, le serveur la vérifie. */
+export interface ICorrigerTelephoneDTO {
+  telephone: string;
+}
+
+export interface ITelephoneMaj {
+  id: string;
+  /** Nouveau numéro, en chiffres avec l'indicatif (« 2250707000000 »). */
+  telephone: string;
+  /** La fiche était injoignable : la correction l'a remise « à appeler ». */
+  remis_a_appeler: boolean;
+}
+
 /** Combien de contacts dans chaque public, et dans chaque état de compte. */
 export interface IRepartition {
   total: number;

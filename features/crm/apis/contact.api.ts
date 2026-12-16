@@ -10,6 +10,8 @@ import {
   IFileAgent,
   IContactFiche,
   IIdentiteMaj,
+  ICorrigerTelephoneDTO,
+  ITelephoneMaj,
   IRenommerDTO,
   IContactFiltres,
   IContactLigne,
@@ -48,6 +50,10 @@ export const contactAPI = {
   /** Nommer un contact sans nom ; le serveur écrit aussi sur son compte applicatif. */
   renommer: (id: string, dto: IRenommerDTO) =>
     api.patch<IIdentiteMaj>(`${BASE}/contacts/${id}/identite`, dto),
+
+  /** Corriger le numéro d'un contact sans compte (409 `NUMERO_DEJA_PRIS` si le numéro est à quelqu'un d'autre). */
+  corrigerTelephone: (id: string, dto: ICorrigerTelephoneDTO) =>
+    api.patch<ITelephoneMaj>(`${BASE}/contacts/${id}/telephone`, dto),
 
   assigner: (dto: IAssignerDTO) => api.patch<IAssignation>(`${BASE}/contacts/assign`, dto),
 

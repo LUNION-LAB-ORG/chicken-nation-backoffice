@@ -4,6 +4,7 @@ import { usePrendreMutation } from "../../queries/contact.mutation";
 import { IContactFiche } from "../../types/contact.type";
 import { PUBLIC_META, depuis, estCapte, fmtDate, fmtTelephone, lienAppel, telephoneACopier } from "../../utils/crm-ui";
 import { BoutonCopier } from "@/components/ui/BoutonCopier";
+import { CorrigerTelephone } from "./CorrigerTelephone";
 import { NommerContact } from "./NommerContact";
 import { PucePublic, PuceStatut } from "../commun/Puces";
 
@@ -28,7 +29,7 @@ function provenance(p: IContactFiche): string {
 }
 
 /** Identité et signaux utiles avant de décrocher (cahier §4.1). */
-export function FicheEntete({ p }: { p: IContactFiche }) {
+export function FicheEntete({ p, onOuvrir }: { p: IContactFiche; onOuvrir?: (id: string) => void }) {
   const c = p.customer;
   const prendre = usePrendreMutation();
 
@@ -49,6 +50,12 @@ export function FicheEntete({ p }: { p: IContactFiche }) {
    */
   const nomDuCompte = [c?.first_name, c?.last_name].filter(Boolean).join(" ").trim();
   const peutNommer = !consultation && !nomDuCompte;
+  /**
+   * Le numéro d'un client qui a un compte lui sert à se connecter : il ne se
+   * corrige pas d'ici. Seul le numéro relevé en caisse d'un contact sans
+   * compte se corrige ; le serveur applique la même règle.
+   */
+  const peutCorrigerNumero = !consultation && !c;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -74,7 +81,7 @@ export function FicheEntete({ p }: { p: IContactFiche }) {
           conteneur, ils passent à la ligne ensemble plutôt que de se retrouver
           séparés par l'e-mail quand la fiche est étroite.
         */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 self-start">
         {consultation ? (
           <span className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-800 tabular-nums">
             <Phone className="w-4 h-4 text-gray-400" /> {fmtTelephone(p.telephone)}
@@ -103,6 +110,8 @@ export function FicheEntete({ p }: { p: IContactFiche }) {
         )}
           <BoutonCopier valeur={telephoneACopier(p.telephone)} titre="Copier le numéro" />
         </div>
+        {/* Hors du groupe du numéro : la saisie ouverte passe à la ligne au lieu de l'écraser. */}
+        {peutCorrigerNumero && <CorrigerTelephone id={p.id} onOuvrir={onOuvrir} />}
         {c?.email &&
           (consultation ? (
             <span className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700">

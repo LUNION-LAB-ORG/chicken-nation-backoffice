@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "react-hot-toast";
 import { contactAPI } from "../apis/contact.api";
-import { IAppelDTO, IAssignerDTO, IRenommerDTO } from "../types/contact.type";
+import { IAppelDTO, IAssignerDTO, ICorrigerTelephoneDTO, IRenommerDTO } from "../types/contact.type";
 import { CANAL_LABEL, STATUT_META } from "../utils/crm-ui";
 import { useInvalidateCrmQuery } from "./index.query";
 
@@ -110,5 +110,19 @@ export const useRenommerMutation = () => {
     mutationFn: ({ id, dto }: { id: string; dto: IRenommerDTO }) => contactAPI.renommer(id, dto),
     onSuccess: () => invalider(),
     onError: (e: Error) => toast.error(e.message),
+  });
+};
+
+/**
+ * Corriger le numéro d'un contact sans compte.
+ *
+ * Pas de notification d'erreur ici : le composant affiche le refus sous la
+ * saisie, et quand le numéro est déjà celui de quelqu'un, propose sa fiche.
+ */
+export const useCorrigerTelephoneMutation = () => {
+  const invalider = useInvalidateCrmQuery();
+  return useMutation({
+    mutationFn: ({ id, dto }: { id: string; dto: ICorrigerTelephoneDTO }) => contactAPI.corrigerTelephone(id, dto),
+    onSuccess: () => invalider(),
   });
 };

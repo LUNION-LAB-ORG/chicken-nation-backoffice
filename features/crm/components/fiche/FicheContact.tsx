@@ -43,12 +43,15 @@ export function FicheContact({
   id,
   telephone,
   onFermer,
+  onOuvrir,
   estGestionnaire,
 }: {
   id: string | null;
   /** Numéro tapé pour un client qui appelle : ouvre en lecture la fiche d'un collègue. */
   telephone?: string;
   onFermer: () => void;
+  /** Passer à une autre fiche (numéro déjà pris lors d'une correction). */
+  onOuvrir?: (id: string) => void;
   estGestionnaire: boolean;
 }) {
   const moi = useAuthStore((s) => s.user?.id);
@@ -121,7 +124,7 @@ export function FicheContact({
           la fenêtre) et son défilement interne restent maîtres au-delà.
         */
         <div className="space-y-5 md:min-h-[58vh]">
-          <FicheEntete p={p} />
+          <FicheEntete p={p} onOuvrir={onOuvrir} />
           {/* Pont avec les incidents (11/11) : ce qui s'est mal passé pour ce client, et où en est le traitement. */}
           <IncidentsClient customerId={compteId} />
 
